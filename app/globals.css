@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@config "../tailwind.config.ts";
+
+@font-face {
+  font-family: "Aspekta";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/ivodolenc/aspekta@main/packages/fonts/webfonts/Aspekta-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Aspekta";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/gh/ivodolenc/aspekta@main/packages/fonts/webfonts/Aspekta-500.woff2") format("woff2");
+}
+
+:root {
+  --background: #FBF6F1;
+  --card: #FFFDFC;
+  --muted: #F2EAE2;
+  --border: #E4D8CB;
+  --foreground: #2A1E16;
+  --brand: #B45309;
+  --brand-hover: #9A4708;
+  --brand-active: #7C3A07;
+  --accent: #D97706;
+  --muted-foreground: #6E5F53;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-active: var(--brand-active);
+  --color-muted-foreground: var(--muted-foreground);
+  --font-heading: "Aspekta", "DM Sans", sans-serif;
+  --font-body: var(--font-body), "DM Sans", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+  color: var(--foreground);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  opacity: 1;
+}
+
+.reveal.reveal-ready {
+  opacity: 0;
+}
+
+.reveal.reveal-ready.is-visible {
+  animation: fade-up 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal.reveal-ready {
+    opacity: 1;
+  }
+  .reveal.reveal-ready.is-visible {
+    animation: none;
+  }
+}
+
+h1, h2, h3, .font-heading {
+  font-family: var(--font-heading);
+}
+
+/* Receipt print: show only the receipt area */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print-area,
+  .receipt-print-area * {
+    visibility: visible;
+  }
+  .receipt-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+}
