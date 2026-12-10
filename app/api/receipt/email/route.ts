@@ -6,6 +6,9 @@ export async function POST(request: Request) {
  const body = await request.json();
  const orderId = body.orderId;
  if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
+ const supabaseAuth = await createClient();
+ const { data: { user } } = await supabaseAuth.auth.getUser();
+ if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
  if (!process.env.RESEND_API_KEY) return NextResponse.json({ error: "Resend not configured" }, { status: 501 });
  const supabase = await createClient();
  const { data: order } = await supabase

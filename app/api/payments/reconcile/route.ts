@@ -6,6 +6,11 @@ export async function POST(request: Request) {
  const body = await request.json();
  const { order_number, tx_ref } = body ?? {};
  if (!order_number || !tx_ref) return NextResponse.json({ error: "order_number and tx_ref required" }, { status: 400 });
+ const supabaseAuth = await createClient();
+ const { data: { user } } = await supabaseAuth.auth.getUser();
+ if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+ const { data: roleRow } = await supabaseAuth.from("user_profiles").select("role").eq("id", user.id).maybeSingle();
+ if (!["owner","manager","cashier"].includes(roleRow?.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
  const supabase = await createClient();
  const { data: order } = await supabase.from("orders").select("id,total,discount,payment_status").eq("order_number", order_number).single();
  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
