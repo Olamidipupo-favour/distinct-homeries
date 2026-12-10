@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
 import { PWARegister } from "@/components/pwa-register";
@@ -22,6 +23,12 @@ export const metadata: Metadata = {
     icon: "/dh.jpg",
     apple: "/dh.jpg",
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
