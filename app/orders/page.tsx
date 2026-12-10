@@ -157,7 +157,7 @@ const [statusFilter, setStatusFilter] = useState("all");
               <button type="button" onClick={async () => {
                 const supabase = createClient();
                 const { error } = await supabase.rpc("cancel_customer_order", { p_order_id: order.id });
-                if (error) { alert(error.message); return; }
+                if (error) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: error.message } })); return; }
                 setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
               }} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
             ) : null}
@@ -167,7 +167,7 @@ const [statusFilter, setStatusFilter] = useState("all");
                 {items.map((it) => (
                   <li key={it.id} className="flex items-center gap-3 py-2 text-sm">
                     { (Array.isArray(it.menu_items) ? it.menu_items[0]?.image_url : it.menu_items?.image_url) ? (
-                      <img src={Array.isArray(it.menu_items) ? it.menu_items[0]?.image_url : it.menu_items?.image_url} alt="" className="h-10 w-10 rounded object-cover" />
+                      <img src={Array.isArray(it.menu_items) ? it.menu_items[0]?.image_url : it.menu_items?.image_url} alt={Array.isArray(it.menu_items) ? it.menu_items[0]?.name ?? "menu item" : it.menu_items?.name ?? "menu item"} className="h-10 w-10 rounded object-cover" />
                     ) : (
                       <div className="flex h-10 w-10 items-center justify-center rounded bg-muted text-lg">🍽️</div>
                     )}

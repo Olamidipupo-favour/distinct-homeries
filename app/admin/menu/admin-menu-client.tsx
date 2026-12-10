@@ -290,7 +290,7 @@ export function MenuAdmin({
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       {it.image_url ? (
-                        <img src={it.image_url} alt="" className="h-10 w-10 rounded-lg object-cover border border-border" />
+                        <img src={it.image_url} alt={it.name} className="h-10 w-10 rounded-lg object-cover border border-border" />
                       ) : (
                         <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-border bg-background text-xs text-muted-foreground">No img</div>
                       )}

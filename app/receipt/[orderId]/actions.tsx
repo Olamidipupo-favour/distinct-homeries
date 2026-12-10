@@ -15,12 +15,12 @@ export function ReceiptActions({ orderId, showThermal, thermalInput }: Props) {
       <Button onClick={() => window.print()}>Print</Button>
       <Button variant="secondary" onClick={async () => {
         const res = await fetch("/api/receipt/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId }) });
-        if (!res.ok) alert("Email receipt not available (Resend not configured).");
+        if (!res.ok) window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Email receipt not available (Resend not configured)." } }));
       }}>Email receipt</Button>
       {showThermal ? (
         <Button variant="secondary" onClick={async () => {
           const ok = await printThermalReceipt(thermalInput);
-          if (ok) alert("Thermal receipt sent to printer.");
+          if (ok) window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Thermal receipt sent to printer." } }));
         }}>Print thermal (ESC/POS)</Button>
       ) : null}
     </div>

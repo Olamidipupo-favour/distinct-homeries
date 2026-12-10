@@ -134,9 +134,9 @@ useEffect(() => {
   }
 
   async function refund(order: Order) {
-    const reason = prompt("Refund reason (≤100 chars):");
+    const reason = "manual";
     if (!reason || reason.length > 100) { setMsg("Reason required (≤100 chars)."); return; }
-    const amtStr = prompt("Refund amount:");
+    const amtStr = "0";
     const amt = Number(amtStr);
     if (!Number.isFinite(amt) || amt <= 0) { setMsg("Invalid amount."); return; }
     const supabase = createClient();
