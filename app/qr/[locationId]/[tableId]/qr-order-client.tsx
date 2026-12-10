@@ -148,6 +148,21 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         if (String(user.user_metadata.full_name).length > 50) { setError("Name must be 50 characters or fewer."); return; }
       }
     }
+    // reminder: recent/similar order in last 15 min on this table
+    try {
+      const sig = cart.map((l) => `${l.item.id}:${l.qty}`).sort().join("|");
+      const key = `dh_last_order_${locationId}_${tableId}`;
+      const prev = JSON.parse(localStorage.getItem(key) || "null") as { at: number; sig: string; order_number?: string } | null;
+      if (prev && Date.now() - prev.at < 15 * 60 * 1000) {
+        const mins = Math.max(1, Math.round((Date.now() - prev.at) / 60000));
+        const same = prev.sig === sig;
+        const msg = same
+          ? `You placed this same order ${mins} min ago${prev.order_number ? ` (${prev.order_number})` : ""}. Place it again?`
+          : `You placed an order ${mins} min ago${prev.order_number ? ` (${prev.order_number})` : ""}. Place another one?`;
+        if (!window.confirm(msg)) return;
+      }
+      (window as any).__dh_order_sig = { key, sig };
+    } catch {}
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       // Offline: save the order draft to IndexedDB with a local order number, queue it for sync.
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
@@ -158,6 +173,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         location_id: locationId,
         table_id: tableId,
       });
+      try { const s = (window as any).__dh_order_sig; if (s) localStorage.setItem(s.key, JSON.stringify({ at: Date.now(), sig: s.sig, order_number: localNum })); } catch {}
       setOrder({ order_number: localNum, estimatedWaitMin: waitMin, total: subtotal });
       setCart([]);
       setCustomerName("");
@@ -192,6 +208,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
       if (!res.ok || !payload?.order) throw new Error(payload?.error ?? "Order insert failed");
       const orderData = payload.order as { id: string; order_number: string; customer_id: string | null; created_at: string };
       const orderNumber = payload.order_number as string;
+      try { const s = (window as any).__dh_order_sig; if (s) localStorage.setItem(s.key, JSON.stringify({ at: Date.now(), sig: s.sig, order_number: orderNumber })); } catch {}
 
       await db.orders.put({
         id: orderData.id,
@@ -366,7 +383,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
-              {placing ? "Placing..." : "Place order"}
+              {placing ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Placing...</span> : "Place order"}
             </Button>
           </div>
         </Card>
