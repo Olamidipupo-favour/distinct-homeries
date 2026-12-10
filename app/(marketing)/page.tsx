@@ -1,3 +1,5 @@
+export const instant = false;
+
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -96,6 +98,7 @@ const faqs = [
 ];
 
 export default async function MarketingPage() {
+  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   return (
@@ -432,3 +435,4 @@ export default async function MarketingPage() {
   );
 }
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
