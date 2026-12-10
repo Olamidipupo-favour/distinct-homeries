@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Card, Button } from "@/components/ui";
@@ -38,7 +38,9 @@ type OrderInfo = {
 export default function QrOrderPage({ locationId, tableId }: { locationId: string; tableId: string }) {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
-  useEffect(() => {
+  
+const hydratedRef = useRef(false);
+useEffect(() => {
  try {
  const raw = localStorage.getItem("dh-qr-cart");
  if (raw) {
@@ -46,8 +48,10 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
  if (Array.isArray(parsed) && parsed.every((l: any) => l && l.item && l.item.id)) setCart(parsed as CartLine[]);
  }
  } catch {}
- }, []);
+ hydratedRef.current = true;
+}, []);
 useEffect(() => {
+ if (!hydratedRef.current) return;
  try {
  localStorage.setItem("dh-qr-cart", JSON.stringify(cart));
  } catch {}
