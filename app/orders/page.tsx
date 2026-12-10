@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Card, Button } from "@/components/ui";
+import db from "@/lib/offline-db";
+
+type Order = {
+  id: string;
+  order_number: string;
+  status: string;
+  total: number;
+  customer_name: string | null;
+  phone: string | null;
+  created_at: string;
+};
+
+type OrderItem = { id: string; menu_item_id: string; quantity: number; unit_price: number; menu_items?: any };
+
+export default function OrdersPage() {
+  const [orderParam, setOrderParam] = useState<string | null>(null);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [items, setItems] = useState<OrderItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function track(num: string) {
+    setLoading(true);
+    setError(null);
+    const supabase = createClient();
+    const { data: o, error: e } = await supabase
+      .from("orders")
+      .select("id,order_number,status,total,customer_name,phone,created_at")
+      .eq("order_number", num)
+      .single();
+    if (e || !o) { setError("Order not found."); setLoading(false); return; }
+    setOrder(o as Order);
+    const { data: its } = await supabase
+      .from("order_items")
+      .select("id,menu_item_id,quantity,unit_price,menu_items(name,image_url)")
+      .eq("order_id", o.id);
+    setItems((its ?? []) as OrderItem[]);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (orderParam) track(orderParam);
+  }, [orderParam]);
+
+  useEffect(() => {
+    if (!order?.id) return;
+    const supabase = createClient();
+    const channel = supabase.channel(`order-track-${order.id}`).on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `id=eq.${order.id}` }, (payload: any) => {
+      setOrder((prev) => prev ? { ...prev, status: payload.new.status } : prev);
+    }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [order?.id]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const o = params.get("order");
+    if (o) setOrderParam(o);
+  }, []);
+
+  return (
+    <main className="min-h-screen bg-background px-6 py-12 text-foreground">
+      <div className="mx-auto max-w-2xl">
+        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
+        <h1 className="mt-3 text-[32px] font-normal">Track order</h1>
+        <div className="mt-6 flex gap-2">
+          <input
+            className="flex-1 rounded-lg border border-border px-3 py-1 text-sm"
+            placeholder="Order number (e.g. DH-UNI-001)"
+            defaultValue={orderParam ?? ""}
+            onKeyDown={(e) => { if (e.key === "Enter") track((e.target as HTMLInputElement).value); }}
+          />
+          <Button size="sm" onClick={() => track((document.querySelector<HTMLInputElement>('input[placeholder^="Order number"]') as HTMLInputElement)?.value ?? "")}>Track</Button>
+        </div>
+        {loading ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p> : null}
+        {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
+        {order ? (
+          <Card className="mt-6 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Order number</p>
+                <p className="text-xl font-semibold text-foreground">{order.order_number}</p>
+              </div>
+              <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-medium text-brand capitalize">{order.status}</span>
+            </div>
+            <div className="mt-4 flex items-center gap-1">
+              {["placed","accepted","in_prep","ready","picked_up"].map((s, i, arr) => (
+                <div key={s} className="flex flex-1 flex-col items-center gap-1">
+                  <div className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${arr.indexOf(order.status) >= i ? "bg-brand text-white" : "bg-muted text-muted-foreground"}`}>
+                    {arr.indexOf(order.status) >= i ? "✓" : i + 1}
+                  </div>
+                  <span className="text-[10px] capitalize text-muted-foreground">{s.replace("_"," ")}</span>
+                  {i < arr.length - 1 ? <div className={`absolute h-0.5 w-full ${arr.indexOf(order.status) > i ? "bg-brand" : "bg-muted"}`} /> : null}
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-2 text-sm">
+              <p>Total: <span className="font-medium">₦{Number(order.total).toFixed(2)}</span></p>
+              <p className="text-muted-foreground">Placed: {new Date(order.created_at).toLocaleString()}</p>
+              {order.customer_name ? <p className="text-muted-foreground">Customer: {order.customer_name}</p> : null}
+            </div>
+            <div className="mt-6">
+              <p className="text-sm font-medium text-foreground">Items</p>
+              <ul className="mt-2 divide-y divide-border">
+                {items.map((it) => (
+                  <li key={it.id} className="flex items-center gap-3 py-2 text-sm">
+                    { (Array.isArray(it.menu_items) ? it.menu_items[0]?.image_url : it.menu_items?.image_url) ? (
+                      <img src={Array.isArray(it.menu_items) ? it.menu_items[0]?.image_url : it.menu_items?.image_url} alt="" className="h-10 w-10 rounded object-cover" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded bg-muted text-lg">🍽️</div>
+                    )}
+                    <span className="flex-1">{(Array.isArray(it.menu_items) ? it.menu_items[0]?.name : it.menu_items?.name) ?? it.menu_item_id} × {it.quantity}</span>
+                    <span className="text-muted-foreground">₦{(Number(it.unit_price) * it.quantity).toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Card>
+        ) : null}
+      </div>
+    </main>
+  );
+}

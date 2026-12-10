@@ -1,0 +1,11 @@
+{
+  "name": "Distinct Homeries",
+  "short_name": "DH",
+  "theme_color": "#FBF6F1",
+  "background_color": "#FBF6F1",
+  "display": "standalone",
+  "start_url": "/",
+  "icons": [
+    { "src": "/dh.jpg", "sizes": "192x192", "type": "image/jpeg" }
+  ]
+}
