@@ -32,7 +32,7 @@ function homeForRole(role: Role): string {
     case "kitchen":
       return "/kitchen";
     case "customer":
-      return "/orders";
+      return "/dashboard";
   }
 }
 

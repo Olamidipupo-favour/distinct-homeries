@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Card, Button } from "@/components/ui";
+import { Card, Button, Select } from "@/components/ui";
+import { Pagination, paginate, pageCount } from "@/components/pagination";
 import db from "@/lib/offline-db";
 
 type Order = {
@@ -25,6 +26,8 @@ export default function OrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 const [myOrders, setMyOrders] = useState<any[]>([]);
+const [page, setPage] = useState(1);
+const [statusFilter, setStatusFilter] = useState("all");
 
   async function track(num: string) {
     setLoading(true);
@@ -61,7 +64,16 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const o = params.get("order");
+    const status = params.get("status");
+    const txRef = params.get("tx_ref");
     if (o) setOrderParam(o);
+    if (o && status === "completed" && txRef) {
+      fetch("/api/payments/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_number: o, tx_ref: txRef }),
+      }).catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -91,12 +103,20 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
           <div className="mt-8">
             <p className="text-sm font-medium text-foreground">Your orders</p>
             <div className="mt-3 space-y-2">
-              {myOrders.map((o: any) => (
+              {paginate(myOrders.filter((o: any) => statusFilter === "all" || o.status === statusFilter), page, 10).map((o: any) => (
                 <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if ((order as any)?.order_number === o.order_number) { setOrder(null); setOrderParam(null); } else { track(o.order_number); } }}>
                   <p className="text-foreground">{o.order_number}</p>
                   <p className="text-xs text-muted-foreground">₦{Number(o.total).toFixed(2)} — {new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
+                  {o.payment_status === "paid" ? <a href={`/receipt/${o.id}`} className="text-xs text-brand underline underline-offset-4">View receipt</a> : null}
                 </button>
               ))}
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              <Select label="Status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+                <option value="all">All</option>
+                {["placed","accepted","in_prep","ready","picked_up","cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
+              </Select>
+              <Pagination page={page} totalPages={pageCount(myOrders.length, 10)} onPage={setPage} />
             </div>
           </div>
         ) : null}
