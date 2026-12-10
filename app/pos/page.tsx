@@ -17,11 +17,18 @@ export default function PosPage() {
   const [promo, setPromo] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+  const [filterUnpaid, setFilterUnpaid] = useState(false);
+  const [searchId, setSearchId] = useState("");
 
   async function load() {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     setUserId(user?.id ?? null);
+    if (user?.id) {
+      const { data: prof } = await supabase.from("user_profiles").select("role").eq("id", user.id).maybeSingle();
+      setRole(prof?.role ?? null);
+    }
     const { data } = await supabase
       .from("orders")
       .select("id,order_number,total,discount,payment_status,status,customer_name")
@@ -167,8 +174,19 @@ useEffect(() => {
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <Card className="p-5">
             <h2 className="text-[20px] font-normal">Orders</h2>
+            <div className="mt-4 flex gap-2">
+              <Input placeholder="Filter by order id/number" value={searchId} onChange={(e) => setSearchId(e.target.value)} className="flex-1" />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={filterUnpaid} onChange={(e) => setFilterUnpaid(e.target.checked)} />
+                Unpaid only
+              </label>
+            </div>
             <div className="mt-4 space-y-2">
-              {orders.map((o) => (
+              {orders.filter((o) => {
+                if (filterUnpaid && o.payment_status === "paid") return false;
+                if (searchId.trim() && !o.order_number.toLowerCase().includes(searchId.trim().toLowerCase()) && !o.id.includes(searchId.trim())) return false;
+                return true;
+              }).map((o) => (
                 <button
                   key={o.id}
                   type="button"
@@ -204,7 +222,9 @@ useEffect(() => {
                   <Input label="Reference" value={reference} onChange={(e) => setReference(e.target.value)} />
                 )}
                 <Button onClick={pay} disabled={selected.status === "cancelled"}>Record payment</Button>
-                <Button variant="ghost" size="sm" onClick={() => refund(selected)}>Refund (manager)</Button>
+                {role === "owner" || role === "manager" ? (
+                  <Button variant="ghost" size="sm" onClick={() => refund(selected)}>Refund (manager)</Button>
+                ) : null}
               </div>
             ) : (
               <p className="mt-4 text-sm text-muted-foreground">Select an order.</p>
