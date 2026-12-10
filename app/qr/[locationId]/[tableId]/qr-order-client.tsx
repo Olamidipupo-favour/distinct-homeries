@@ -38,13 +38,8 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<string>("All");
-  const [customerName, setCustomerName] = useState(() => {
- try {
- const raw = localStorage.getItem("dh-last-name");
- if (raw) return raw;
- } catch {}
- return "";
-});
+  const [customerName, setCustomerName] = useState("");
+const [loggedIn, setLoggedIn] = useState(false);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +54,8 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
         supabase.from("menu_item_overrides").select("menu_item_id,price,available,prep_time_estimate").eq("location_id", locationId),
       supabase.auth.getUser(),
       ]);
+setLoggedIn(!!user);
+      if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.full_name));
       const ovRows = ovRes.error ? [] : (ovRes.data ?? []);
       const overrides = new Map<string, any>();
       for (const o of ovRows ?? []) overrides.set((o as any).menu_item_id, o);
@@ -121,8 +118,15 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
   async function placeOrder() {
     setError(null);
     if (cart.length === 0) { setError("Cart is empty."); return; }
-    if (!customerName.trim()) { setError("Name is required."); return; }
+    if (!loggedIn && !customerName.trim()) { setError("Name is required."); return; }
     if (customerName.trim().length > 50) { setError("Name must be 50 characters or fewer."); return; }
+    if (loggedIn) {
+      const sup = createClient();
+      const { data: { user } } = await sup.auth.getUser();
+      if (user?.user_metadata?.full_name) {
+        if (String(user.user_metadata.full_name).length > 50) { setError("Name must be 50 characters or fewer."); return; }
+      }
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       // Offline: save the order draft to IndexedDB with a local order number, queue it for sync.
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
@@ -344,13 +348,15 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         <Card className="mt-8 p-5">
           <h2 className="text-[20px] font-normal">Place order</h2>
           <div className="mt-4 space-y-4">
-            <input
-              className="w-full rounded-lg border border-border px-3 py-1 text-sm"
-              placeholder="Your name (required)"
-              maxLength={50}
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-            />
+            {!loggedIn ? (
+              <input
+                className="w-full rounded-lg border border-border px-3 py-1 text-sm"
+                placeholder="Your name (required)"
+                maxLength={50}
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+            ) : null}
             <input
               className="w-full rounded-lg border border-border px-3 py-1 text-sm"
               placeholder="Phone (optional)"
