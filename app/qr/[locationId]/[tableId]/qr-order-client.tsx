@@ -272,10 +272,12 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <a href={`/orders?order=${order.order_number}`} className="mt-6 block w-full rounded-lg bg-brand px-4 py-2 text-sm text-white">Track order</a>
  {order.id ? (
  <button type="button" onClick={async () => {
- const res = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: order.order_number, amount: order.total ?? 0, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + order.order_number, customer: {}, meta: { order_id: order.id } }) });
+ const supabase = createClient();
+ const { data: { user } } = await supabase.auth.getUser();
+ const res = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: order.order_number, amount: order.total ?? 0, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + order.order_number, customer: { email: user?.email ?? "guest@distinct-homeries.com", name: user?.user_metadata?.full_name ?? "Guest" }, meta: { order_id: order.id } }) });
  const data = await res.json();
  if (data?.link) window.location.href = data.link;
- else alert(data?.error ?? "Payment unavailable");
+ else toast(data?.error ?? "Payment unavailable");
  }} className="mt-3 block w-full rounded-lg border border-border px-4 py-2 text-sm text-foreground">Pay now</button>
  ) : null}
             {loggedIn ? null : (
