@@ -8,7 +8,7 @@ import { type ThermalReceiptInput } from "@/lib/thermal-receipt";
 import { ReceiptActions } from "./actions";
 import { AutoPrint } from "./auto-print";
 
-type Order = { id: string; order_number: string; created_at: string; table_id: string | null; total: number; tax: number; discount: number; status: string; location_id: string | null };
+type Order = { id: string; order_number: string; created_at: string; table_id: string | null; total: number; tax: number; discount: number; status: string; location_id: string | null; pickup_code: string | null };
 type ItemRow = { quantity: number; menu_items: { name: string; price: number } | null };
 type PayRow = { method: string; cashier_id: string | null };
 
@@ -20,7 +20,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
  const supabase = await createClient();
  const { data: order } = await supabase
  .from("orders")
- .select("id,order_number,created_at,table_id,total,tax,discount,status,location_id")
+ .select("id,order_number,created_at,table_id,total,tax,discount,status,location_id,pickup_code")
  .eq("id", orderId)
  .maybeSingle();
  if (!order) notFound();
@@ -29,6 +29,10 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
  .select("name,address,phone,receipt_mode")
  .eq("id", order.location_id)
  .maybeSingle();
+ const { data: settingsRows } = await supabase.from("app_settings").select("key,value");
+ const settingsMap: Record<string,string> = {};
+ for (const s of settingsRows ?? []) settingsMap[s.key] = s.value ?? "";
+ const receiptFooter = settingsMap["receipt_footer"] || "Thank you!";
  const { data: rawItems } = await supabase
  .from("order_items")
  .select("quantity,menu_items(name,price)")
@@ -53,7 +57,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
  date: new Date(order.created_at).toLocaleString(),
  items: items.map((r) => ({ quantity: r.quantity, name: r.menu_items?.name ?? "?", amount: r.menu_items ? Number(r.menu_items.price) * r.quantity : 0 })),
  totals,
- footer: "Thank you!"
+ footer: receiptFooter
  };
  const showThermal = !!(loc?.receipt_mode && (loc.receipt_mode.includes("print") || loc.receipt_mode.includes("both")));
  return (
@@ -63,10 +67,12 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
    <div className="border-b border-border pb-3">
     <p className="text-sm font-medium text-foreground">{loc?.name ?? "Restaurant"}</p>
     {loc?.address ? <p className="mt-0.5 text-sm text-muted-foreground">{loc.address}</p> : null}
+ {settingsMap["support_phone"] ? <p className="mt-1 text-sm text-muted-foreground">Support: {settingsMap["support_phone"]}</p> : null}
    </div>
    <h1 className="mt-4 text-[24px] font-normal">Order #{order.order_number}</h1>
    <p className="mt-1 text-sm text-muted-foreground">{new Date(order.created_at).toLocaleString()}</p>
    <p className="mt-1 text-sm">Table: {order.table_id ?? "—"}</p>
+ {order.pickup_code ? <p className="mt-1 text-sm font-medium">Pickup code: {order.pickup_code}</p> : null}
    <ul className="mt-4 space-y-1">
     {lines.map((l, i) => <li key={i} className="text-sm">{l}</li>)}
    </ul>
