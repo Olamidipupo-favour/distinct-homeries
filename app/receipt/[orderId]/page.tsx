@@ -2,8 +2,9 @@ export const instant = false;
 
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import { Card, Button } from "@/components/ui";
-import { printThermalReceipt, type ThermalReceiptInput } from "@/lib/thermal-receipt";
+import { Card } from "@/components/ui";
+import { type ThermalReceiptInput } from "@/lib/thermal-receipt";
+import { ReceiptActions } from "./actions";
 import { AutoPrint } from "./auto-print";
 
 type Order = { id: string; order_number: string; created_at: string; table_id: string | null; total: number; tax: number; discount: number; status: string; location_id: string | null };
@@ -73,19 +74,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
    </div>
    <p className="mt-2 text-sm">Payment method: {pay?.method ?? "unpaid"}</p>
    <p className="mt-1 text-sm">Cashier: {cashierName ?? "—"}</p>
-   <div className="mt-6 flex gap-2">
-    <Button onClick={() => window.print()}>Print</Button>
-    <Button variant="secondary" onClick={async () => {
-      const res = await fetch("/api/receipt/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: order.id }) });
-      if (!res.ok) alert("Email receipt not available (Resend not configured).");
-    }}>Email receipt</Button>
-    {showThermal ? (
-     <Button variant="secondary" onClick={async () => {
-       const ok = await printThermalReceipt(thermalInput);
-       if (ok) alert("Thermal receipt sent to printer.");
-     }}>Print thermal (ESC/POS)</Button>
-    ) : null}
-   </div>
+   <ReceiptActions orderId={order.id} showThermal={showThermal} thermalInput={thermalInput} />
   </Card>
   {autoprint ? <AutoPrint /> : null}
  </div>
