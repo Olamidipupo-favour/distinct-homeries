@@ -28,7 +28,7 @@ export default function SignupPage() {
       password,
       options: {
         data: { full_name: fullName },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/orders")}`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/dashboard")}`,
       },
     });
     if (error) {
@@ -41,7 +41,7 @@ export default function SignupPage() {
       setLoading(false);
       return;
     }
-    router.push("/orders");
+    router.push("/dashboard");
     router.refresh();
   }
 
