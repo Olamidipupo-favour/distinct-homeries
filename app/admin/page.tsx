@@ -70,9 +70,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
  if (effectiveLocation) meQ = meQ.eq("location_id", effectiveLocation);
  const { data: pendingEntries } = await meQ;
 
- // Owner-only: revenue by location
+ // Revenue by location (owner/manager)
  let byLocation: { name: string; revenue: number; orders: number }[] = [];
- if (role === "owner") {
+ if (role === "owner" || role === "manager") {
   const { data: allOrders } = await supabase
    .from("orders")
    .select("location_id,total,status")
@@ -112,7 +112,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <KpiCards revenue={revenue} ordersCount={ordersCount} avgPrep={avgPrep} activeOrders={activeOrders} range={range} />
     <Alerts lowStock={lowStock} pendingEntries={pendingEntries ?? []} />
     <RecentOrders recent={recent} />
-    {role === "owner" ? <LocationComparison byLocation={byLocation} /> : null}
+    {role === "owner" || role === "manager" ? <LocationComparison byLocation={byLocation} /> : null}
    </div>
   </main>
  );
