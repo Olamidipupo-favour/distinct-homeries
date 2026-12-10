@@ -9,6 +9,8 @@ const routeRoles: Array<{ pattern: RegExp; roles: Role[] | "public" }> = [
   { pattern: /^\/signup$/, roles: "public" },
   { pattern: /^\/auth(\/.*)?$/, roles: "public" },
   { pattern: /^\/qr(\/.*)?$/, roles: "public" },
+  { pattern: /^\/api\/orders\/place$/, roles: "public" },
+  { pattern: /^\/api\/flutterwave$/, roles: "public" },
   { pattern: /^\/design(\/.*)?$/, roles: "public" },
   { pattern: /^\/dashboard(\/.*)?$/, roles: ["owner", "manager", "cashier", "kitchen", "customer"] },
   { pattern: /^\/admin(\/.*)?$/, roles: ["owner", "manager"] },
