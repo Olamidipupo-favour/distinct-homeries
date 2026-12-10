@@ -10,7 +10,7 @@ const routeRoles: Array<{ pattern: RegExp; roles: Role[] | "public" }> = [
   { pattern: /^\/auth(\/.*)?$/, roles: "public" },
   { pattern: /^\/qr(\/.*)?$/, roles: "public" },
   { pattern: /^\/design(\/.*)?$/, roles: "public" },
-  { pattern: /^\/dashboard(\/.*)?$/, roles: ["owner", "manager", "cashier", "kitchen"] },
+  { pattern: /^\/dashboard(\/.*)?$/, roles: ["owner", "manager", "cashier", "kitchen", "customer"] },
   { pattern: /^\/admin(\/.*)?$/, roles: ["owner", "manager"] },
   { pattern: /^\/kitchen(\/.*)?$/, roles: ["owner", "manager", "kitchen"] },
   { pattern: /^\/pos(\/.*)?$/, roles: ["owner", "manager", "cashier", "kitchen"] },
