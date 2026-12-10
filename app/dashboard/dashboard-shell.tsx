@@ -138,7 +138,7 @@ export function DashboardShell({ role, children }: { role?: string; children: Re
          aria-expanded={open}
         >
          {user.user_metadata?.avatar_url || user.user_metadata?.picture ? (
-          <img src={(user.user_metadata?.avatar_url || user.user_metadata?.picture) as string} alt={user.user_metadata?.full_name || user.email || "avatar"} className="h-7 w-7 rounded-full object-cover" referrerPolicy="no-referrer" />
+          <img src={(user.user_metadata?.avatar_url || user.user_metadata?.picture) as string} alt={(user.user_metadata?.full_name || user.email || "avatar") as string} className="h-7 w-7 rounded-full object-cover" referrerPolicy="no-referrer" />
          ) : (
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-xs font-bold text-background">{(user.user_metadata?.full_name as string || user.email || "D").slice(0,1).toUpperCase()}</span>
          )}
