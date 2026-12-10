@@ -26,7 +26,7 @@ function Field({ label, value }: { label: string; value: string | number | null 
 }
 
 function EntryDetails({ entry }: { entry: Entry }) {
-  const d = entry.data && typeof entry.data === "object" ? entry.data : null;
+  const d = entry.data && typeof entry.data === "object" ? (entry.data as any) : null;
   if (!d) return <p className="mt-3 text-sm text-muted-foreground">No details recorded.</p>;
 
   if (entry.type === "staff_time") {
@@ -39,6 +39,28 @@ function EntryDetails({ entry }: { entry: Entry }) {
         <Field label="Hours" value={d.hours != null ? `${d.hours}h` : null} />
         <Field label="Role" value={d.role} />
         {d.notes ? <div className="sm:col-span-2 lg:col-span-4"><Field label="Notes" value={d.notes} /></div> : null}
+      </div>
+    );
+  }
+
+  if (entry.type === "cash_sale" || entry.type === "manual_sale") {
+    return (
+      <div className="mt-3 space-y-3">
+        {Array.isArray(d.items) && d.items.length > 0 ? (
+          <ul className="space-y-1 text-sm">
+            {d.items.map((it: any, i: number) => (
+              <li key={i} className="flex justify-between">
+                <span>{it.qty} x {it.name ?? it.item_id}</span>
+                <span>₦{(Number(it.unit_price) * Number(it.qty)).toFixed(2)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Total" value={d.total != null ? `₦${Number(d.total).toFixed(2)}` : null} />
+          <Field label="Timestamp" value={d.timestamp} />
+          <Field label="Cashier" value={d.cashier} />
+        </div>
       </div>
     );
   }

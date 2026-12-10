@@ -107,12 +107,12 @@ export function StaffTimeClient() {
         <Card key={e.id} className="p-4">
          <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-           <p className="text-sm font-medium text-foreground">{e.data?.staff_name ?? "Staff"}</p>
-           <p className="text-sm text-muted-foreground">{e.data?.date} · {e.data?.clock_in}–{e.data?.clock_out} · {e.data?.hours}h{e.data?.role ? ` · ${e.data.role}` : ""}</p>
+           <p className="text-sm font-medium text-foreground">{(e.data as any)?.staff_name ?? "Staff"}</p>
+           <p className="text-sm text-muted-foreground">{(e.data as any)?.date} · {(e.data as any)?.clock_in}–{(e.data as any)?.clock_out} · {(e.data as any)?.hours}h{(e.data as any)?.role ? ` · ${(e.data as any)?.role}` : ""}</p>
           </div>
           <span className={`rounded-full px-2 py-0.5 text-xs ${e.approved_by ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>{e.approved_by ? "Approved" : "Pending"}</span>
          </div>
-         {e.data?.notes ? <p className="mt-2 text-xs text-muted-foreground">{e.data.notes}</p> : null}
+         {(e.data as any)?.notes ? <p className="mt-2 text-xs text-muted-foreground">{(e.data as any)?.notes}</p> : null}
         </Card>
        ))}
       </div>

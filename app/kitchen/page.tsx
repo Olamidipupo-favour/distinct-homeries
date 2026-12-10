@@ -158,7 +158,7 @@ export default function KitchenPage() {
 
   const activeCol = COLUMNS.find((c) => c.key === activeTab) ?? COLUMNS[0];
   const visibleOrders = (stationFilter === "All" ? orders : orders.filter((o) => o.station === stationFilter))
-    .filter((o) => statusFilter === "all" || o.status === statusFilter)
+    .filter((o) => statusFilter === "all" || o.payment_status === statusFilter)
     .filter((o) => !kitchenSearch.trim() || o.order_number.toLowerCase().includes(kitchenSearch.trim().toLowerCase()) || o.id.includes(kitchenSearch.trim()));
 
   return (
@@ -183,11 +183,10 @@ export default function KitchenPage() {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <input className="rounded-lg border border-border px-3 py-1 text-sm" placeholder="Filter by order number/id" value={kitchenSearch} onChange={(e) => setKitchenSearch(e.target.value)} />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-border px-3 py-1 text-sm">
-            <option value="all">All statuses</option>
-            <option value="placed">Placed</option>
-            <option value="accepted">Accepted</option>
-            <option value="in_prep">In prep</option>
-            <option value="ready">Ready</option>
+            <option value="all">All payment</option>
+            <option value="paid">Paid</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="partial">Partial</option>
           </select>
         </div>
         {stations.length > 0 ? (
