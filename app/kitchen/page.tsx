@@ -28,6 +28,10 @@ export default function KitchenPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 6;
   const [transitioning, setTransitioning] = useState<string | null>(null);
+  const [pickupTarget, setPickupTarget] = useState<Order | null>(null);
+  const [pickupCode, setPickupCode] = useState("");
+  const [showOverride, setShowOverride] = useState(false);
+  const [overridePin, setOverridePin] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const seenIds = useRef<Set<string>>(new Set());
@@ -153,6 +157,29 @@ export default function KitchenPage() {
 
   const CANCEL_REASONS = ["Out of stock", "Customer request", "Kitchen issue", "Wrong order", "Payment issue", "Other"];
   function openCancel(o: Order) { setCancelTarget(o); setCancelReason(""); }
+  function openPickup(o: Order) { setPickupTarget(o); setPickupCode(""); setShowOverride(false); setOverridePin(""); }
+  async function submitPickup() {
+    if (!pickupTarget) return;
+    setTransitioning(pickupTarget.id);
+    const supabase = createClient();
+    const { data: ok } = await supabase.rpc("verify_pickup_code", { p_order_id: pickupTarget.id, p_code: pickupCode, p_user_id: null });
+    setTransitioning(null);
+    if (ok) {
+      await load();
+      setPickupTarget(null);
+      window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Picked up." } }));
+    } else {
+      setShowOverride(true);
+      window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Invalid pickup code." } }));
+    }
+  }
+  async function submitOverride() {
+    if (!pickupTarget) return;
+    const res = await fetch("/api/pickup/override", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: pickupTarget.id, pin: overridePin }) });
+    if (!res.ok) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Invalid PIN." } })); return; }
+    await load();
+    setPickupTarget(null);
+  }
   async function submitCancel() {
     if (!cancelTarget) return;
     const reason = cancelReason.trim();
@@ -211,7 +238,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{col.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} openPickup={openPickup} />
                 ))}
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -221,7 +248,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{activeCol.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} openPickup={openPickup} />
                 ))}
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -229,6 +256,46 @@ export default function KitchenPage() {
           )}
         </div>
       </div>
+        {pickupTarget ? (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => setPickupTarget(null)}>
+            <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow" onClick={(e) => e.stopPropagation()}>
+              <h2 className="text-lg font-medium">Pickup verification — #{pickupTarget.order_number}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Enter the customer's pickup code.</p>
+              <input className="mt-4 w-full rounded-lg border border-border px-3 py-2 text-sm" placeholder="Pickup code" value={pickupCode} onChange={(e) => setPickupCode(e.target.value)} />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setPickupTarget(null)}>Back</Button>
+                <Button onClick={submitPickup} disabled={!pickupCode.trim() || transitioning === pickupTarget.id}>{transitioning === pickupTarget.id ? "..." : "Verify"}</Button>
+              </div>
+              {showOverride ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <p className="text-sm text-muted-foreground">Too many failed attempts. Enter manager override code.</p>
+                  <input className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-sm" placeholder="Manager code" value={overridePin} onChange={(e) => setOverridePin(e.target.value)} />
+                  <Button className="mt-2" onClick={submitOverride}>Override</Button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        {pickupTarget ? (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => setPickupTarget(null)}>
+            <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow" onClick={(e) => e.stopPropagation()}>
+              <h2 className="text-lg font-medium">Pickup verification — #{pickupTarget.order_number}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Enter the customer's pickup code.</p>
+              <input className="mt-4 w-full rounded-lg border border-border px-3 py-2 text-sm" placeholder="Pickup code" value={pickupCode} onChange={(e) => setPickupCode(e.target.value)} />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setPickupTarget(null)}>Back</Button>
+                <Button onClick={submitPickup} disabled={!pickupCode.trim() || transitioning === pickupTarget.id}>{transitioning === pickupTarget.id ? "..." : "Verify"}</Button>
+              </div>
+              {showOverride ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <p className="text-sm text-muted-foreground">Too many failed attempts. Enter manager override code.</p>
+                  <input className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-sm" placeholder="Manager code" value={overridePin} onChange={(e) => setOverridePin(e.target.value)} />
+                  <Button className="mt-2" onClick={submitOverride}>Override</Button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         {cancelTarget ? (
           <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => setCancelTarget(null)}>
             <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow" onClick={(e) => e.stopPropagation()}>
@@ -256,7 +323,7 @@ export default function KitchenPage() {
   );
 }
 
-function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, cancel, transitioning }: {
+function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, cancel, transitioning, openPickup }: {
   o: Order;
   items: ItemRow[];
   cardClass: string;
@@ -265,6 +332,7 @@ function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, can
   transition: (id: string, status: string) => void;
   cancel: (o: Order) => void;
   transitioning: string | null;
+  openPickup: (o: Order) => void;
 }) {
   return (
     <Card className={`p-4 border-2 ${cardClass}`}>
@@ -294,7 +362,7 @@ function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, can
         <Button size="sm" className="mt-2" disabled={transitioning === o.id} onClick={() => transition(o.id, "ready")}>{transitioning === o.id ? "..." : "Mark Ready"}</Button>
       ) : null}
       {o.status === "ready" ? (
-        <Button size="sm" className="mt-2" variant="secondary" disabled={transitioning === o.id} onClick={() => transition(o.id, "picked_up")}>{transitioning === o.id ? "..." : "Picked Up"}</Button>
+        <Button size="sm" variant="secondary" className="mt-2" onClick={() => openPickup(o)}>Picked Up</Button>
       ) : null}
       {o.status !== "picked_up" ? (
         <Button size="sm" variant="ghost" className="mt-1" onClick={() => cancel(o)}>Cancel</Button>

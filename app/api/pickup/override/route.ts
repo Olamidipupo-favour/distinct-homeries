@@ -7,7 +7,7 @@ export async function POST(request: Request) {
   const { data: setting } = await supabase
     .from("app_settings")
     .select("value")
-    .eq("key", "pickup_override_pin")
+    .eq("key", "pickup_override_code")
     .single();
   const expected = setting?.value ?? process.env.PICKUP_OVERRIDE_PIN;
   if (!expected || body.pin !== expected) {
