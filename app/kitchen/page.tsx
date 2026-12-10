@@ -23,6 +23,8 @@ export default function KitchenPage() {
   const [activeTab, setActiveTab] = useState("incoming");
   const [stations, setStations] = useState<string[]>([]);
   const [stationFilter, setStationFilter] = useState("All");
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
   const seenIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -140,11 +142,16 @@ export default function KitchenPage() {
     }
   }
 
-  function cancel(o: Order) {
-    const reason = prompt("Reason (1-100 chars):");
+  const CANCEL_REASONS = ["Out of stock", "Customer request", "Kitchen issue", "Wrong order", "Payment issue", "Other"];
+  function openCancel(o: Order) { setCancelTarget(o); setCancelReason(""); }
+  async function submitCancel() {
+    if (!cancelTarget) return;
+    const reason = cancelReason.trim();
     if (!reason || reason.length > 100) return;
     const supabase = createClient();
-    supabase.rpc("transition_order", { p_order_id: o.id, p_new_status: "cancelled", p_reason: reason, p_user_id: null }).then(() => {}, () => {});
+    try { await supabase.rpc("transition_order", { p_order_id: cancelTarget.id, p_new_status: "cancelled", p_reason: reason, p_user_id: null }); }
+    catch (e) { console.error(e); }
+    setCancelTarget(null);
   }
 
   const activeCol = COLUMNS.find((c) => c.key === activeTab) ?? COLUMNS[0];
@@ -184,7 +191,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{col.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={cancel} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} />
                 ))}
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -194,7 +201,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{activeCol.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={cancel} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} />
                 ))}
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -202,6 +209,28 @@ export default function KitchenPage() {
           )}
         </div>
       </div>
+        {cancelTarget ? (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => setCancelTarget(null)}>
+            <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow" onClick={(e) => e.stopPropagation()}>
+              <h2 className="text-lg font-medium">Cancel order #{cancelTarget.order_number}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Pick a reason or type your own (1-100 chars). Logged for audit.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {CANCEL_REASONS.map((r) => (
+                  <button key={r} type="button" onClick={() => setCancelReason(r)}
+                    className={`rounded-full border px-3 py-1 text-sm ${cancelReason === r ? "border-brand bg-brand text-white" : "border-border bg-background text-foreground"}`}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <textarea className="mt-4 w-full rounded-lg border border-border p-3 text-sm" rows={3} maxLength={100}
+                placeholder="Reason..." value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setCancelTarget(null)}>Back</Button>
+                <Button onClick={submitCancel} disabled={!cancelReason.trim() || cancelReason.trim().length > 100}>Confirm cancel</Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
     </main>
     </DashboardShell>
   );

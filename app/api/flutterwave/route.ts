@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { createClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const secret = process.env.FLUTTERWAVE_SECRET_KEY;
   if (!secret) return NextResponse.json({ error: "Missing FLUTTERWAVE_SECRET_KEY" }, { status: 500 });
   try {
