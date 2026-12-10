@@ -120,6 +120,11 @@ const [statusFilter, setStatusFilter] = useState("all");
             </div>
           </div>
         ) : null}
+        {order ? (
+          <div className="mt-4">
+            <Button size="sm" variant="secondary" onClick={() => { setOrder(null); setOrderParam(null); }}>Back to orders</Button>
+          </div>
+        ) : null}
         {loading ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p> : null}
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
         {order ? (
