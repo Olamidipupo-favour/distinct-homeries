@@ -90,8 +90,8 @@ export default function OrdersPage() {
             <div className="mt-4 flex items-center gap-1">
               {["placed","accepted","in_prep","ready","picked_up"].map((s, i, arr) => (
                 <div key={s} className="flex flex-1 flex-col items-center gap-1">
-                  <div className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${arr.indexOf(order.status) >= i ? "bg-brand text-white" : "bg-muted text-muted-foreground"}`}>
-                    {arr.indexOf(order.status) >= i ? "✓" : i + 1}
+                  <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm ${arr.indexOf(order.status) >= i ? "bg-brand text-white" : "bg-muted text-muted-foreground"}`}>
+                    {["📋","👨‍🍳","🔥","✅","📦"][i]}
                   </div>
                   <span className="text-[10px] capitalize text-muted-foreground">{s.replace("_"," ")}</span>
                   {i < arr.length - 1 ? <div className={`absolute h-0.5 w-full ${arr.indexOf(order.status) > i ? "bg-brand" : "bg-muted"}`} /> : null}
