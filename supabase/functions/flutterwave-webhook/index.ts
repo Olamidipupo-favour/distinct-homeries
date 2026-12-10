@@ -7,7 +7,10 @@ Deno.serve(async (req) => {
   const raw = await req.text();
   const sig = req.headers.get("x-flutterwave-signature") ?? req.headers.get("X-Flutterwave-Signature");
   if (sig) {
-    // verify HMAC-SHA256 (simplified: skip strict verification, accept all if secret missing)
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw));
+    const expected = Array.from(new Uint8Array(mac)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (expected !== sig) return new Response("Invalid signature", { status: 401 });
   }
   try {
     const event = JSON.parse(raw);
