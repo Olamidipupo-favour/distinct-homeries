@@ -95,7 +95,9 @@ const faqs = [
   },
 ];
 
-export default function MarketingPage() {
+export default async function MarketingPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
   return (
     <main className="overflow-x-hidden bg-background text-foreground">
       <header className="fixed top-0 left-0 right-0 z-30 px-4 pt-3 sm:px-6 sm:pt-4">
@@ -108,11 +110,16 @@ export default function MarketingPage() {
             <img src="/dh.jpg" alt="Distinct Homeries logo" width={40} height={40} className="h-10 w-10 rounded-full object-cover" />
             <span className="font-heading text-lg text-foreground">Distinct Homeries</span>
           </a>
-          <nav className="relative flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Primary">
-            <a href="#food" className="py-1 transition-colors duration-150 hover:text-foreground">Our food</a>
-            <a href="#picks" className="py-1 transition-colors duration-150 hover:text-foreground">Popular picks</a>
-            <a href="#faq" className="py-1 transition-colors duration-150 hover:text-foreground">FAQ</a>
-          </nav>
+<nav className="relative flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Primary">
+<a href="#food" className="py-1 transition-colors duration-150 hover:text-foreground">Our food</a>
+<a href="#picks" className="py-1 transition-colors duration-150 hover:text-foreground">Popular picks</a>
+<a href="#faq" className="py-1 transition-colors duration-150 hover:text-foreground">FAQ</a>
+{user ? (
+  <Link href="/dashboard" className="py-1 transition-colors duration-150 hover:text-foreground">Dashboard</Link>
+) : (
+  <Link href="/login" className="py-1 transition-colors duration-150 hover:text-foreground">Login</Link>
+)}
+</nav>
         </div>
       </header>
 
@@ -424,3 +431,4 @@ export default function MarketingPage() {
     </main>
   );
 }
+import { createClient } from "@/lib/supabase/server";
