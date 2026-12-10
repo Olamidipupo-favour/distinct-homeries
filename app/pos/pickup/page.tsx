@@ -99,7 +99,6 @@ export default function PickupVerifyPage() {
   return (
     <main className="min-h-screen bg-background px-6 py-12 text-foreground">
       <div className="mx-auto max-w-md">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="mt-3 text-[28px] font-normal">Pickup verification</h1>
         <div className="mt-6 space-y-4">
           <input className="w-full rounded-lg border border-border px-3 py-1 text-sm" placeholder="Order number" value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />

@@ -27,7 +27,6 @@ export default async function InventoryAdjustPage() {
  return (
  <main className="min-h-screen bg-background px-6 py-10 text-foreground">
  <div className="mx-auto max-w-6xl">
- <p className="text-sm text-muted-foreground">Distinct Homeries</p>
  <h1 className="mt-3 text-[32px] font-normal">Inventory</h1>
  <p className="mt-2 text-sm text-muted-foreground">Stock levels, movements, and manual adjustments.</p>
  <InventoryClient ingredients={ingredients ?? []} movements={movements ?? []} userId={user.id} />

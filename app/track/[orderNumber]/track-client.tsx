@@ -126,7 +126,6 @@ export default function TrackClient({ orderNumber }: { orderNumber: string }) {
   return (
     <main className="min-h-screen bg-background px-6 py-12 text-foreground">
       <div className="mx-auto max-w-2xl">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="mt-3 text-[32px] font-normal">Track order</h1>
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
         {order ? (

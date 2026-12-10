@@ -39,6 +39,7 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<string>("All");
   const [customerName, setCustomerName] = useState("");
+const [customerId, setCustomerId] = useState<string | null>(null);
 const [loggedIn, setLoggedIn] = useState(false);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
@@ -55,6 +56,7 @@ const [loggedIn, setLoggedIn] = useState(false);
       supabase.auth.getUser(),
       ]);
 setLoggedIn(!!user);
+      if (user) setCustomerId(user.id);
       if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.full_name));
       const ovRows = ovRes.error ? [] : (ovRes.data ?? []);
       const overrides = new Map<string, any>();
@@ -163,8 +165,8 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         .insert({
           location_id: locationId,
           table_id: tableId,
-          customer_name: customerName.trim(),
-          phone: phone.trim() || null,
+          customer_name: customerName.trim() || null,
+          customer_id: customerId,
           status: "placed",
           total: subtotal,
           tax: 0,
@@ -261,7 +263,6 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
   return (
     <main className="min-h-screen bg-background px-6 py-12 text-foreground">
       <div className="mx-auto max-w-4xl">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="mt-3 text-[32px] font-normal">Menu</h1>
         <p className="mt-2 text-sm text-muted-foreground">Tap items to add to cart.</p>
 
@@ -357,12 +358,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
                 onChange={(e) => setCustomerName(e.target.value)}
               />
             ) : null}
-            <input
-              className="w-full rounded-lg border border-border px-3 py-1 text-sm"
-              placeholder="Phone (optional)"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
+
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
