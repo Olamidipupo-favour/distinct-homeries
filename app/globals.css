@@ -121,3 +121,13 @@ h1, h2, h3, .font-heading {
     top: 0;
   }
 }
+
+/* mobile-native baseline */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+input, textarea, select { font-size: 16px; }
+button, a, [role="button"] { touch-action: manipulation; }
+button, [role="button"] { user-select: none; -webkit-user-select: none; }
