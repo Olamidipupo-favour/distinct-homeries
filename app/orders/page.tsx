@@ -102,6 +102,13 @@ const [statusFilter, setStatusFilter] = useState("all");
         {myOrders.length > 0 && !order ? (
           <div className="mt-8">
             <p className="text-sm font-medium text-foreground">Your orders</p>
+            <div className="mt-3 flex items-center gap-3">
+              <Select label="Status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+                <option value="all">All</option>
+                {["placed","accepted","in_prep","ready","picked_up","cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
+              </Select>
+              <Pagination page={page} totalPages={pageCount(myOrders.length, 10)} onPage={setPage} />
+            </div>
             <div className="mt-3 space-y-2">
               {paginate(myOrders.filter((o: any) => statusFilter === "all" || o.status === statusFilter), page, 10).map((o: any) => (
                 <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if ((order as any)?.order_number === o.order_number) { setOrder(null); setOrderParam(null); } else { track(o.order_number); } }}>
@@ -110,13 +117,6 @@ const [statusFilter, setStatusFilter] = useState("all");
                   {o.payment_status === "paid" ? <a href={`/receipt/${o.id}`} className="text-xs text-brand underline underline-offset-4">View receipt</a> : null}
                 </button>
               ))}
-            </div>
-            <div className="mt-4 flex items-center gap-3">
-              <Select label="Status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
-                <option value="all">All</option>
-                {["placed","accepted","in_prep","ready","picked_up","cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
-              </Select>
-              <Pagination page={page} totalPages={pageCount(myOrders.length, 10)} onPage={setPage} />
             </div>
           </div>
         ) : null}
