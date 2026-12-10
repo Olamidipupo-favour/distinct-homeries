@@ -69,16 +69,18 @@ useEffect(() => {
 
   async function pay() {
     if (!selected) return;
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) { setMsg("Enter a valid amount."); return; }
     const supabase = createClient();
     const remaining = Number(selected.total) - Number(selected.discount ?? 0);
     // compute paid so far
     const { data: pays } = await supabase.from("payments").select("amount").eq("order_id", selected.id);
     const paidSoFar = (pays ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
     const remainingAmt = remaining - paidSoFar;
-    if (method !== "cash" && amt > remainingAmt + 0.001) { setMsg("Amount exceeds remaining balance."); return; }
-    if (method === "cash" && amt < remainingAmt) { setMsg("Cash amount must cover remaining balance (change calculated)."); return; }
+    const amt = remainingAmt;
+    if (!Number.isFinite(amt) || amt <= 0) { setMsg("Nothing to pay."); return; }
+    if (method === "cash") {
+      const tenderedAmt = Number(tendered);
+      if (!Number.isFinite(tenderedAmt) || tenderedAmt < remainingAmt) { setMsg("Cash amount must cover remaining balance."); return; }
+    }
 
     // For flutterwave: create payment link via API route
     if (method === "flutterwave") {
@@ -123,7 +125,7 @@ useEffect(() => {
     else if (paid2 > 0) status = "partial";
     await supabase.from("orders").update({ payment_status: status }).eq("id", selected.id);
 
-    const change = method === "cash" ? Number(tendered || amount) - remainingAmt : 0;
+    const change = method === "cash" ? Number(tendered) - remainingAmt : 0;
     setMsg(`Payment recorded. ${change > 0 ? `Change: ₦${change.toFixed(2)}` : ""}`);
     setAmount("");
     setTendered("");
@@ -215,7 +217,6 @@ useEffect(() => {
                   <option value="mobile">Mobile</option>
                   <option value="flutterwave">Flutterwave</option>
                 </select>
-                <Input label="Amount" type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
                 {method === "cash" ? (
                   <Input label="Tendered (cash)" type="number" min="0.01" step="0.01" value={tendered} onChange={(e) => setTendered(e.target.value)} />
                 ) : (
