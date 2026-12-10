@@ -83,11 +83,11 @@ export default async function DashboardPage() {
     ) : role === "owner" || role === "manager" ? (
      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <Card className="p-5">
-       <p className="text-sm text-muted-foreground">Today's orders</p>
+       <p className="text-sm text-muted-foreground">Today&apos;s orders</p>
        <p className="mt-1 text-2xl font-semibold text-foreground">{todayOrders}</p>
       </Card>
       <Card className="p-5">
-       <p className="text-sm text-muted-foreground">Today's revenue</p>
+       <p className="text-sm text-muted-foreground">Today&apos;s revenue</p>
        <p className="mt-1 text-2xl font-semibold text-foreground">₦{todayRevenue.toFixed(2)}</p>
       </Card>
       <Card className="p-5">
