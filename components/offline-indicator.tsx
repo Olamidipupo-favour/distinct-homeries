@@ -19,7 +19,7 @@ export function OfflineIndicator() {
  }, []);
 
  if (offline) {
- return <div className="fixed bottom-0 left-0 right-0 z-[60] bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">You're offline</div>;
+ return <div className="fixed bottom-0 left-0 right-0 z-[60] bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">You&apos;re offline</div>;
  }
  return null;
 }
