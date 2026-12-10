@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Card, Button } from "@/components/ui";
 import db from "@/lib/offline-db";
 import { enqueueOfflineOrder } from "@/lib/offline-sync";
-import { notifyOrderPlaced } from "@/lib/push-triggers";
+
 import { InstallPrompt } from "@/components/install-prompt";
 import { toast } from "@/lib/toast";
 import { NotificationPrompt } from "@/components/notification-prompt";
@@ -46,7 +45,7 @@ useEffect(() => {
  const raw = localStorage.getItem("dh-qr-cart");
  if (raw) {
  const parsed = JSON.parse(raw);
- if (Array.isArray(parsed) && parsed.every((l: any) => l && l.item && l.item.id)) setCart(parsed as CartLine[]);
+ if (Array.isArray(parsed) && parsed.every((l: { item?: { id?: string } }) => l && l.item && l.item.id)) setTimeout(() => setCart(parsed as CartLine[]), 0);
  }
  } catch {}
  hydratedRef.current = true;
@@ -66,7 +65,6 @@ const [loggedIn, setLoggedIn] = useState(false);
 
 const [forSomeoneElse, setForSomeoneElse] = useState(false);
 const [payNow, setPayNow] = useState(true);
-  const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<OrderInfo | null>(null);
@@ -84,21 +82,21 @@ setLoggedIn(!!user);
       if (user) setCustomerId(user.id);
       if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.full_name));
       const ovRows = ovRes.error ? [] : (ovRes.data ?? []);
-      const overrides = new Map<string, any>();
-      for (const o of ovRows ?? []) overrides.set((o as any).menu_item_id, o);
+      const overrides = new Map<string, Record<string, unknown>>();
+      for (const o of ovRows ?? []) overrides.set((o as { menu_item_id: string }).menu_item_id, o);
       const merged: MenuItem[] = [];
-      for (const it of [...(base ?? []), ...(loc ?? [])] as any[]) {
-        const ov = overrides.get(it.id);
+      for (const it of [...(base ?? []), ...(loc ?? [])] as Record<string, unknown>[]) {
+        const ov = overrides.get(it.id as string);
         const available = ov?.available ?? it.available ?? true;
         if (!available) continue;
         merged.push({
-          id: it.id,
-          name: it.name,
-          description: it.description,
+          id: it.id as string,
+          name: it.name as string,
+          description: it.description as string | null,
           price: ov?.price != null ? Number(ov.price) : Number(it.price),
-          category: it.category,
-          image_url: it.image_url,
-          prep_time_estimate: ov?.prep_time_estimate != null ? Number(ov.prep_time_estimate) : it.prep_time_estimate,
+          category: it.category as string | null,
+          image_url: it.image_url as string | null,
+          prep_time_estimate: ov?.prep_time_estimate != null ? Number(ov.prep_time_estimate) : it.prep_time_estimate as number | null,
         });
       }
       setItems(merged);
@@ -138,10 +136,6 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
     );
   }
 
-  function removeLine(line: CartLine) {
-    setCart((c) => c.filter((l) => l.item.id !== line.item.id));
-  }
-
   async function placeOrder() {
     setError(null);
     if (cart.length === 0) { setError("Cart is empty."); return; }
@@ -170,50 +164,34 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
       return;
     }
     setPlacing(true);
-    const supabase = createClient();
     try {
-      const { data: loc } = await supabase.from("locations").select("code,stations").eq("id", locationId).single();
-      let maxSeq = 0;
-      const { data: orders } = await supabase
-        .from("orders")
-        .select("order_number")
-        .eq("location_id", locationId);
-      for (const o of orders ?? []) {
-        const m = /DH-[^-]+-(\d+)$/.exec(o.order_number ?? "");
-        if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
-      }
-      const seq = maxSeq + 1;
-      const orderNumber = `DH-${loc?.code ?? "DH"}-${String(seq).padStart(3, "0")}`;
+      // compute wait-time prediction client-side (features only; model is optional)
+      const { computeFeatures, fallbackEstimate } = await import("@/lib/ml-waittime");
+      const features = computeFeatures({
+        created_at: new Date().toISOString(),
+        items: cart.map((l) => ({ prep_time_estimate: l.item.prep_time_estimate ?? null, modifiers: {} })),
+        concurrent_orders: 0,
+      });
+      const predicted = await import("@/lib/ml-waittime").then((m) => m.predict(features)).catch(() => null) ?? null;
+      const predictedMinutes = predicted ?? fallbackEstimate({ items: cart.map((l) => ({ prep_time_estimate: l.item.prep_time_estimate ?? null })) });
 
-      const { data: orderData, error: orderErr } = await supabase
-        .from("orders")
-        .insert({
-          location_id: locationId,
-          table_id: tableId,
-          customer_name: customerName.trim() || null,
-          customer_id: customerId,
-          status: "placed",
+      const res = await fetch("/api/orders/place", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locationId, tableId,
+          customerName: customerName.trim() || null,
+          customerId,
           total: subtotal,
-          tax: 0,
-          discount: 0,
-          payment_status: "unpaid",
-          station: (loc?.stations ?? "").split(",")[0]?.trim() || null,
-          order_number: orderNumber,
-        })
-        .select()
-        .single();
-      if (orderErr || !orderData) throw orderErr?.message ?? "Order insert failed";
-
-      for (const line of cart) {
-        const { error: itemErr } = await supabase.from("order_items").insert({
-          order_id: orderData.id,
-          menu_item_id: line.item.id,
-          quantity: line.qty,
-          unit_price: Number(line.item.price),
-          modifiers: line.modifiers.trim() ? { note: line.modifiers.trim() } : {},
-        });
-        if (itemErr) throw itemErr.message;
-      }
+          predictedMinutes,
+          features,
+          items: cart.map((l) => ({ menu_item_id: l.item.id, quantity: l.qty, unit_price: Number(l.item.price), modifiers: l.modifiers.trim() ? { note: l.modifiers.trim() } : {} })),
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload?.order) throw new Error(payload?.error ?? "Order insert failed");
+      const orderData = payload.order as { id: string; order_number: string; customer_id: string | null; created_at: string };
+      const orderNumber = payload.order_number as string;
 
       await db.orders.put({
         id: orderData.id,
@@ -223,49 +201,27 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         lines: cart.map((l) => ({ item_id: l.item.id, qty: l.qty, unit_price: Number(l.item.price) })),
       });
 
-      // ML wait-time model: store features + predicted minutes (fallback if model not trained)
-      const { computeFeatures, fallbackEstimate } = await import("@/lib/ml-waittime");
-      const supabaseC = createClient();
-      const { data: busy } = await supabaseC.from("orders").select("created_at").eq("status", "in_prep");
-      const t0 = new Date(orderData.created_at).getTime();
-      const concurrent = (busy ?? []).filter((b: any) => new Date(b.created_at).getTime() <= t0).length;
-      const features = computeFeatures({
-        created_at: orderData.created_at,
-        items: cart.map((l) => ({ prep_time_estimate: l.item.prep_time_estimate ?? null, modifiers: {} })),
-        concurrent_orders: concurrent,
-      });
-      const predicted = await import("@/lib/ml-waittime").then((m) => m.predict(features)).catch(() => null) ?? null;
-      const predictedMinutes = predicted ?? fallbackEstimate({ items: cart.map((l) => ({ prep_time_estimate: l.item.prep_time_estimate ?? null })) });
-      const { error: wlErr } = await supabase.from("wait_time_logs").insert({
-        order_id: orderData.id,
-        predicted_minutes: predictedMinutes,
-        features: features,
-      });
-      if (wlErr) console.warn(wlErr.message);
-
       // Push trigger: order placed -> customer (if linked).
       if (orderData.customer_id) {
         import("@/lib/push-triggers").then((m) => m.notifyOrderPlaced({ order_number: orderNumber, customer_id: orderData.customer_id, estimatedWaitMin: predictedMinutes ?? null }));
       }
 
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
-      // Prefer model prediction when the trained model is usable (MAE <= 10 min).
       setOrder({ id: orderData.id, order_number: orderNumber, estimatedWaitMin: predicted ?? waitMin, total: subtotal });
- if (payNow) {
-   (async () => {
-     const supabase = createClient();
-     const { data: { user } } = await supabase.auth.getUser();
-     const res = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: orderNumber, amount: subtotal, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + orderNumber, customer: { email: user?.email ?? "guest@distinct-homeries.com", name: user?.user_metadata?.full_name ?? "Guest" }, meta: { order_id: orderData.id } }) });
-     const data = await res.json();
-     if (data?.link) window.location.href = data.link;
-     else toast(data?.error ?? "Payment unavailable");
-   })();
- }
+      if (payNow) {
+        (async () => {
+          const supabase = createClient();
+          const { data: { user } } = await supabase.auth.getUser();
+          const res2 = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: orderNumber, amount: subtotal, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + orderNumber, customer: { email: user?.email ?? "guest@distinct-homeries.com", name: user?.user_metadata?.full_name ?? "Guest" }, meta: { order_id: orderData.id } }) });
+          const data = await res2.json();
+          if (data?.link) window.location.href = data.link;
+          else toast(data?.error ?? "Payment unavailable");
+        })();
+      }
       setCart([]);
       setCustomerName("");
-      setPhone("");
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to place order.");
+    } catch (e: unknown) {
+      setError((e as { message?: string })?.message ?? "Failed to place order.");
     } finally {
       setPlacing(false);
     }
@@ -321,7 +277,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
           {visibleItems.map((it) => (
             <Card key={it.id} className="overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
               {it.image_url ? (
-                <img src={it.image_url} alt={it.name} className="h-40 w-full object-cover" loading="lazy" />
+                <img src={it.image_url} alt={it.name} className="h-40 w-full object-cover" loading="lazy" decoding="async" width={400} height={160} />
               ) : (
                 <div className="flex h-40 w-full items-center justify-center bg-muted text-3xl text-muted-foreground">🍽️</div>
               )}
