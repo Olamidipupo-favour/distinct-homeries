@@ -264,15 +264,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <p className="mt-4 text-sm">Estimated wait: <span className="font-medium">{order.estimatedWaitMin} min</span></p>
             <a href={`/orders?order=${order.order_number}`} className="mt-6 block w-full rounded-lg bg-brand px-4 py-2 text-sm text-white">Track order</a>
  {order.id ? (
- <button type="button" onClick={async () => {
- const supabase = createClient();
- const { data } = await supabase.auth.getUser();
- const usr = data?.user ?? null;
- const { error: payErr } = await supabase.from("payments").insert({ order_id: order.id, method: "cash", amount: order.total ?? 0, cashier_id: usr?.id ?? null, status: "completed" });
- if (payErr) { alert("Payment failed: " + payErr.message); return; }
- await supabase.from("orders").update({ payment_status: "paid" }).eq("id", order.id);
- alert("Payment recorded.");
- }} className="mt-3 block w-full rounded-lg border border-border px-4 py-2 text-sm text-foreground">Pay now</button>
+ <a href={`/checkout?order=${order.order_number}`} className="mt-3 block w-full rounded-lg border border-border px-4 py-2 text-center text-sm text-foreground">Pay now</a>
  ) : null}
             {loggedIn ? null : (
  <a href="/signup" className="mt-3 block text-sm text-muted-foreground underline underline-offset-4">Create account to track orders</a>
