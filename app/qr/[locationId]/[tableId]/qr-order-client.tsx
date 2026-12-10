@@ -65,6 +65,7 @@ const [customerId, setCustomerId] = useState<string | null>(null);
 const [loggedIn, setLoggedIn] = useState(false);
 
 const [forSomeoneElse, setForSomeoneElse] = useState(false);
+const [payNow, setPayNow] = useState(true);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -250,6 +251,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
       // Prefer model prediction when the trained model is usable (MAE <= 10 min).
       setOrder({ id: orderData.id, order_number: orderNumber, estimatedWaitMin: predicted ?? waitMin, total: subtotal });
+ if (payNow) window.location.href = `/checkout?order=${orderNumber}`;
       setCart([]);
       setCustomerName("");
       setPhone("");
@@ -401,6 +403,10 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
                 <label htmlFor="forSomeoneElse" className="text-muted-foreground">This order is for someone else</label>
               </div>
             ) : null}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={payNow} onChange={(e) => setPayNow(e.target.checked)} className="h-4 w-4" />
+              Pay now
+            </label>
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
