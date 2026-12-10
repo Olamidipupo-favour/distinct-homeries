@@ -86,12 +86,12 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
           />
           <Button size="sm" onClick={() => track((document.querySelector<HTMLInputElement>('input[placeholder^="Order number"]') as HTMLInputElement)?.value ?? "")}>Track</Button>
         </div>
-        {myOrders.length > 0 ? (
+        {myOrders.length > 0 && !order ? (
           <div className="mt-8">
             <p className="text-sm font-medium text-foreground">Your orders</p>
             <div className="mt-3 space-y-2">
               {myOrders.map((o: any) => (
-                <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if (order?.order_number === o.order_number) { setOrder(null); setOrderParam(null); } else { track(o.order_number); } }}>
+                <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if ((order as any)?.order_number === o.order_number) { setOrder(null); setOrderParam(null); } else { track(o.order_number); } }}>
                   <p className="text-foreground">{o.order_number}</p>
                   <p className="text-xs text-muted-foreground">₦{Number(o.total).toFixed(2)} — {new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
                 </button>

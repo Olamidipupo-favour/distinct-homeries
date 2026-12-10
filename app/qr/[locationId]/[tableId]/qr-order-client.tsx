@@ -29,8 +29,10 @@ type CartLine = {
 };
 
 type OrderInfo = {
+  id?: string;
   order_number: string;
   estimatedWaitMin: number;
+  total?: number;
 };
 
 export default function QrOrderPage({ locationId, tableId }: { locationId: string; tableId: string }) {
@@ -52,7 +54,7 @@ useEffect(() => {
   const [customerName, setCustomerName] = useState("");
 const [customerId, setCustomerId] = useState<string | null>(null);
 const [loggedIn, setLoggedIn] = useState(false);
-const [payNow, setPayNow] = useState(true);
+
 const [forSomeoneElse, setForSomeoneElse] = useState(false);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
@@ -152,7 +154,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         location_id: locationId,
         table_id: tableId,
       });
-      setOrder({ order_number: localNum, estimatedWaitMin: waitMin });
+      setOrder({ order_number: localNum, estimatedWaitMin: waitMin, total: subtotal });
       setCart([]);
       setCustomerName("");
       return;
@@ -203,21 +205,6 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         if (itemErr) throw itemErr.message;
       }
 
-      if (payNow) {
-        const { data } = await supabase.auth.getUser();
-        const usr = data?.user ?? null;
-        const { error: payErr } = await supabase.from("payments").insert({
-          order_id: orderData.id,
-          method: "cash",
-          amount: subtotal,
-          cashier_id: usr?.id ?? null,
-          status: "completed",
-        });
-        if (payErr) throw payErr.message;
-        const { error: updErr } = await supabase.from("orders").update({ payment_status: "paid" }).eq("id", orderData.id);
-        if (updErr) throw updErr.message;
-      }
-
       await db.orders.put({
         id: orderData.id,
         order_number: orderNumber,
@@ -253,7 +240,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
 
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
       // Prefer model prediction when the trained model is usable (MAE <= 10 min).
-      setOrder({ order_number: orderNumber, estimatedWaitMin: predicted ?? waitMin });
+      setOrder({ id: orderData.id, order_number: orderNumber, estimatedWaitMin: predicted ?? waitMin, total: subtotal });
       setCart([]);
       setCustomerName("");
       setPhone("");
@@ -276,6 +263,17 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <p className="mt-1 text-xl font-semibold text-foreground">{order.order_number}</p>
             <p className="mt-4 text-sm">Estimated wait: <span className="font-medium">{order.estimatedWaitMin} min</span></p>
             <a href={`/orders?order=${order.order_number}`} className="mt-6 block w-full rounded-lg bg-brand px-4 py-2 text-sm text-white">Track order</a>
+ {order.id ? (
+ <button type="button" onClick={async () => {
+ const supabase = createClient();
+ const { data } = await supabase.auth.getUser();
+ const usr = data?.user ?? null;
+ const { error: payErr } = await supabase.from("payments").insert({ order_id: order.id, method: "cash", amount: order.total ?? 0, cashier_id: usr?.id ?? null, status: "completed" });
+ if (payErr) { alert("Payment failed: " + payErr.message); return; }
+ await supabase.from("orders").update({ payment_status: "paid" }).eq("id", order.id);
+ alert("Payment recorded.");
+ }} className="mt-3 block w-full rounded-lg border border-border px-4 py-2 text-sm text-foreground">Pay now</button>
+ ) : null}
             {loggedIn ? null : (
  <a href="/signup" className="mt-3 block text-sm text-muted-foreground underline underline-offset-4">Create account to track orders</a>
  )}
@@ -395,10 +393,6 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
                 <label htmlFor="forSomeoneElse" className="text-muted-foreground">This order is for someone else</label>
               </div>
             ) : null}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={payNow} onChange={(e) => setPayNow(e.target.checked)} className="h-4 w-4" />
-              Pay now (create payment immediately)
-            </label>
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
