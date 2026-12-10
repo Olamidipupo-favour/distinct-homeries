@@ -153,9 +153,10 @@ const [isManager, setIsManager] = useState(false);
             </div>
             {order.status === "placed" || order.status === "accepted" ? (
               <button type="button" onClick={async () => {
-                const supabase = createClient();
-                const { error } = await supabase.rpc("cancel_customer_order", { p_order_id: order.id });
-                if (error) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: error.message } })); return; }
+                if (!confirm("Cancel this order?")) return;
+                const res = await fetch("/api/orders/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_number: order.order_number }) });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: data?.error ?? "Cancel failed" } })); return; }
                 setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
               }} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
             ) : null}
