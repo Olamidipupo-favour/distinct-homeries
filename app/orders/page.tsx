@@ -13,6 +13,7 @@ type Order = {
   customer_name: string | null;
   phone: string | null;
   created_at: string;
+  payment_status?: string;
 };
 
 type OrderItem = { id: string; menu_item_id: string; quantity: number; unit_price: number; menu_items?: any };
@@ -31,7 +32,7 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
     const supabase = createClient();
     const { data: o, error: e } = await supabase
       .from("orders")
-      .select("id,order_number,status,total,customer_name,phone,created_at")
+      .select("id,order_number,status,total,customer_name,phone,created_at,payment_status")
       .eq("order_number", num)
       .single();
     if (e || !o) { setError("Order not found."); setLoading(false); return; }
@@ -68,7 +69,7 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase.from("orders").select("id,order_number,status,total,customer_name,phone,created_at").eq("customer_id", user.id).order("created_at", { ascending: false });
+      const { data } = await supabase.from("orders").select("id,order_number,status,total,customer_name,phone,created_at,payment_status").eq("customer_id", user.id).order("created_at", { ascending: false });
       setMyOrders((data ?? []) as any[]);
     })();
   }, []);
@@ -123,9 +124,18 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
             </div>
             <div className="mt-4 grid gap-2 text-sm">
               <p>Total: <span className="font-medium">₦{Number(order.total).toFixed(2)}</span></p>
+              <p>Payment: <span className="font-medium capitalize">{order.payment_status ?? "unpaid"}</span></p>
               <p className="text-muted-foreground">Placed: {new Date(order.created_at).toLocaleString()}</p>
               {order.customer_name ? <p className="text-muted-foreground">Customer: {order.customer_name}</p> : null}
             </div>
+            {order.status === "placed" || order.status === "accepted" ? (
+              <button type="button" onClick={async () => {
+                const supabase = createClient();
+                const { error } = await supabase.rpc("cancel_customer_order", { p_order_id: order.id });
+                if (error) { alert(error.message); return; }
+                setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
+              }} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
+            ) : null}
             <div className="mt-6">
               <p className="text-sm font-medium text-foreground">Items</p>
               <ul className="mt-2 divide-y divide-border">
