@@ -35,12 +35,24 @@ type OrderInfo = {
 
 export default function QrOrderPage({ locationId, tableId }: { locationId: string; tableId: string }) {
   const [items, setItems] = useState<MenuItem[]>([]);
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cart, setCart] = useState<CartLine[]>(() => {
+ try {
+ const raw = localStorage.getItem("dh-qr-cart");
+ if (raw) return JSON.parse(raw);
+ } catch {}
+ return [];
+});
+useEffect(() => {
+ try {
+ localStorage.setItem("dh-qr-cart", JSON.stringify(cart.map((l) => ({ item_id: l.item.id, qty: l.qty, modifiers: l.modifiers }))));
+ } catch {}
+}, [cart]);
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<string>("All");
   const [customerName, setCustomerName] = useState("");
 const [customerId, setCustomerId] = useState<string | null>(null);
 const [loggedIn, setLoggedIn] = useState(false);
+const [forSomeoneElse, setForSomeoneElse] = useState(false);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +132,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
   async function placeOrder() {
     setError(null);
     if (cart.length === 0) { setError("Cart is empty."); return; }
-    if (!loggedIn && !customerName.trim()) { setError("Name is required."); return; }
+    if ((!loggedIn || forSomeoneElse) && !customerName.trim()) { setError("Name is required."); return; }
     if (customerName.trim().length > 50) { setError("Name must be 50 characters or fewer."); return; }
     if (loggedIn) {
       const sup = createClient();
@@ -248,7 +260,9 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <p className="mt-1 text-xl font-semibold text-foreground">{order.order_number}</p>
             <p className="mt-4 text-sm">Estimated wait: <span className="font-medium">{order.estimatedWaitMin} min</span></p>
             <a href={`/orders?order=${order.order_number}`} className="mt-6 block w-full rounded-lg bg-brand px-4 py-2 text-sm text-white">Track order</a>
-            <a href="/signup" className="mt-3 block text-sm text-muted-foreground underline underline-offset-4">Create account to track orders</a>
+            {loggedIn ? null : (
+ <a href="/signup" className="mt-3 block text-sm text-muted-foreground underline underline-offset-4">Create account to track orders</a>
+ )}
           </Card>
         </div>
         <button type="button" onClick={() => setCartOpen(true)} className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-lg">
@@ -312,7 +326,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         {cartOpen ? (
           <div className="fixed inset-0 z-50 flex justify-end">
             <div className="absolute inset-0 bg-black/40" onClick={() => setCartOpen(false)} />
-            <div className="absolute right-0 top-0 h-full w-full max-w-sm bg-background p-6 shadow-xl">
+            <div className="absolute right-0 top-0 h-full w-full max-w-sm bg-card p-6 shadow-xl">
               <div className="flex items-center justify-between">
                 <h2 className="text-[22px] font-normal">Cart</h2>
                 <Button size="sm" variant="ghost" onClick={() => setCartOpen(false)}>Close</Button>
@@ -349,7 +363,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
         <Card className="mt-8 p-5">
           <h2 className="text-[20px] font-normal">Place order</h2>
           <div className="mt-4 space-y-4">
-            {!loggedIn ? (
+            {(!loggedIn || forSomeoneElse) ? (
               <input
                 className="w-full rounded-lg border border-border px-3 py-1 text-sm"
                 placeholder="Your name (required)"
@@ -359,6 +373,12 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
               />
             ) : null}
 
+            {loggedIn ? (
+              <div className="flex items-center gap-2 text-sm">
+                <input id="forSomeoneElse" type="checkbox" checked={forSomeoneElse} onChange={(e) => setForSomeoneElse(e.target.checked)} className="h-4 w-4" />
+                <label htmlFor="forSomeoneElse" className="text-muted-foreground">This order is for someone else</label>
+              </div>
+            ) : null}
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
