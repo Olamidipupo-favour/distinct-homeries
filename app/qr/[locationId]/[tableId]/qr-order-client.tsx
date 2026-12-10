@@ -52,6 +52,7 @@ useEffect(() => {
   const [customerName, setCustomerName] = useState("");
 const [customerId, setCustomerId] = useState<string | null>(null);
 const [loggedIn, setLoggedIn] = useState(false);
+const [payNow, setPayNow] = useState(true);
 const [forSomeoneElse, setForSomeoneElse] = useState(false);
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
@@ -200,6 +201,21 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
           modifiers: line.modifiers.trim() ? { note: line.modifiers.trim() } : {},
         });
         if (itemErr) throw itemErr.message;
+      }
+
+      if (payNow) {
+        const { data } = await supabase.auth.getUser();
+        const usr = data?.user ?? null;
+        const { error: payErr } = await supabase.from("payments").insert({
+          order_id: orderData.id,
+          method: "cash",
+          amount: subtotal,
+          cashier_id: usr?.id ?? null,
+          status: "completed",
+        });
+        if (payErr) throw payErr.message;
+        const { error: updErr } = await supabase.from("orders").update({ payment_status: "paid" }).eq("id", orderData.id);
+        if (updErr) throw updErr.message;
       }
 
       await db.orders.put({
@@ -379,6 +395,10 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
                 <label htmlFor="forSomeoneElse" className="text-muted-foreground">This order is for someone else</label>
               </div>
             ) : null}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={payNow} onChange={(e) => setPayNow(e.target.checked)} className="h-4 w-4" />
+              Pay now (create payment immediately)
+            </label>
             <p className="text-sm text-muted-foreground">Cart: {totalQty} items, subtotal ₦{subtotal.toFixed(2)}.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
             <Button disabled={cart.length === 0 || totalQty > 20 || placing} onClick={placeOrder}>
