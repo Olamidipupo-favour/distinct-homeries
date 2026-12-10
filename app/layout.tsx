@@ -7,7 +7,6 @@ import { OfflineIndicator } from "@/components/offline-indicator";
 import { SyncStatus } from "@/components/sync-status";
 import { AppToast } from "@/components/app-toast";
 import { DailySummary } from "@/components/daily-summary";
-import { PaymentSync } from "@/components/payment-sync";
 
 const dmSans = DM_Sans({
   variable: "--font-body",
@@ -36,7 +35,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <AppToast />
         <DailySummary />
-        <PaymentSync />
         <PWARegister />
       </body>
     </html>
