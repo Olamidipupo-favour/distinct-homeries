@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Card, Button, Select } from "@/components/ui";
 import { Pagination, paginate, pageCount } from "@/components/pagination";
-import db from "@/lib/offline-db";
 
 type Order = {
   id: string;
@@ -18,7 +17,7 @@ type Order = {
   payment_status?: string;
 };
 
-type OrderItem = { id: string; menu_item_id: string; quantity: number; unit_price: number; menu_items?: any };
+type OrderItem = { id: string; menu_item_id: string; quantity: number; unit_price: number; menu_items?: { name?: string; image_url?: string } | { name?: string; image_url?: string }[] };
 
 export default function OrdersPage() {
   const [orderParam, setOrderParam] = useState<string | null>(null);
@@ -26,39 +25,33 @@ export default function OrdersPage() {
   const [items, setItems] = useState<OrderItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-const [myOrders, setMyOrders] = useState<any[]>([]);
+const [myOrders, setMyOrders] = useState<unknown[]>([]);
 const [page, setPage] = useState(1);
 const [statusFilter, setStatusFilter] = useState("all");
 const [isManager, setIsManager] = useState(false);
 
   async function track(num: string) {
+    if (!num.trim()) return;
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { data: o, error: e } = await supabase
-      .from("orders")
-      .select("id,order_number,status,total,customer_name,phone,created_at,payment_status")
-      .eq("order_number", num)
-      .single();
-    if (e || !o) { setError("Order not found."); setLoading(false); return; }
-    setOrder(o as Order);
-    const { data: its } = await supabase
-      .from("order_items")
-      .select("id,menu_item_id,quantity,unit_price,menu_items(name,image_url)")
-      .eq("order_id", o.id);
-    setItems((its ?? []) as OrderItem[]);
+    const res = await fetch(`/api/orders/track?number=${encodeURIComponent(num.trim())}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.order) { setError("Order not found."); setLoading(false); return; }
+    setOrder(data.order as Order);
+    setItems((data.items ?? []) as OrderItem[]);
     setLoading(false);
   }
 
   useEffect(() => {
+  // eslint-disable-next-line react-hooks/set-state-in-effect
     if (orderParam) track(orderParam);
   }, [orderParam]);
 
   useEffect(() => {
     if (!order?.id) return;
     const supabase = createClient();
-    const channel = supabase.channel(`order-track-${order.id}`).on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `id=eq.${order.id}` }, (payload: any) => {
-      setOrder((prev) => prev ? { ...prev, status: payload.new.status } : prev);
+    const channel = supabase.channel(`order-track-${order.id}`).on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `id=eq.${order.id}` }, (payload: { new: unknown }) => {
+      setOrder((prev) => prev ? { ...prev, status: (payload.new as { status?: string })?.status ?? prev.status } : prev);
     }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [order?.id]);
@@ -68,6 +61,7 @@ const [isManager, setIsManager] = useState(false);
     const o = params.get("order");
     const status = params.get("status");
     const txRef = params.get("tx_ref");
+  // eslint-disable-next-line react-hooks/set-state-in-effect
     if (o) setOrderParam(o);
     if (o && status === "completed" && txRef) {
       fetch("/api/payments/reconcile", {
@@ -86,7 +80,7 @@ const [isManager, setIsManager] = useState(false);
       const { data: prof } = await supabase.from("user_profiles").select("role").eq("id", user.id).maybeSingle();
       setIsManager(["owner","manager"].includes(prof?.role ?? ""));
       const { data } = await supabase.from("orders").select("id,order_number,status,total,customer_name,phone,created_at,payment_status").eq("customer_id", user.id).order("created_at", { ascending: false });
-      setMyOrders((data ?? []) as any[]);
+      setMyOrders((data ?? []) as unknown[]);
     })();
   }, []);
 
@@ -114,10 +108,10 @@ const [isManager, setIsManager] = useState(false);
               <Pagination page={page} totalPages={pageCount(myOrders.length, 10)} onPage={setPage} />
             </div>
             <div className="mt-3 space-y-2">
-              {paginate(myOrders.filter((o: any) => statusFilter === "all" || o.status === statusFilter), page, 10).map((o: any) => (
-                <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if ((order as any)?.order_number === o.order_number) { setOrder(null); setOrderParam(null); } else { track(o.order_number); } }}>
+              {paginate((myOrders as Array<Record<string, string | number | null>>).filter((o: Record<string, string | number | null | undefined>) => statusFilter === "all" || o.status === statusFilter), page, 10).map((o: Record<string, string | number | null | undefined>) => (
+                <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => { if (((order as unknown) as { order_number?: string })?.order_number === String(o.order_number)) { setOrder(null); setOrderParam(null); } else { track(String(o.order_number)); } }}>
                   <p className="text-foreground">{o.order_number}</p>
-                  <p className="text-xs text-muted-foreground">₦{Number(o.total).toFixed(2)} — {new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
+                  <p className="text-xs text-muted-foreground">₦{Number(o.total).toFixed(2)} — {new Date(String(o.created_at)).toLocaleString()} — status: {o.status}</p>
                   {o.payment_status === "paid" ? <a href={`/receipt/${o.id}`} className="text-xs text-brand underline underline-offset-4">View receipt</a> : null}
                 </button>
               ))}
@@ -178,7 +172,7 @@ const [isManager, setIsManager] = useState(false);
                 const { error } = await supabase.from("payments").insert({ order_id: order.id, method, amount: -amt, status: "refunded", reference: reason });
                 if (error) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: error.message } })); return; }
                 const { data: pays2 } = await supabase.from("payments").select("amount").eq("order_id", order.id);
-                const paid2 = (pays2 ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+                const paid2 = (pays2 ?? []).reduce((s: number, p: { amount: unknown }) => s + Number(p.amount), 0);
                 const total = Number(order.total) - Number(order.discount ?? 0);
                 let status = "unpaid";
                 if (paid2 >= total - 0.001) status = "paid";
