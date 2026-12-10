@@ -55,8 +55,15 @@ const [cancelling, setCancelling] = useState(false);
     const channel = supabase.channel(`order-track-${order.id}`).on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `id=eq.${order.id}` }, (payload: { new: unknown }) => {
       setOrder((prev) => prev ? { ...prev, status: (payload.new as { status?: string })?.status ?? prev.status } : prev);
     }).subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [order?.id]);
+    // polling fallback (works for guests where realtime/RLS may not)
+    const timer = setInterval(async () => {
+      if (!order?.order_number) return;
+      const res = await fetch(`/api/orders/track?number=${encodeURIComponent(order.order_number)}`);
+      const data = await res.json().catch(() => ({}));
+      if (data?.order?.status) setOrder((prev) => prev ? { ...prev, status: data.order.status } : prev);
+    }, 10000);
+    return () => { supabase.removeChannel(channel); clearInterval(timer); };
+  }, [order?.id, order?.order_number]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
