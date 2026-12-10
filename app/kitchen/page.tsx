@@ -25,44 +25,48 @@ export default function KitchenPage() {
   const [stationFilter, setStationFilter] = useState("All");
   const [kitchenSearch, setKitchenSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 6;
+  const [transitioning, setTransitioning] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const seenIds = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
+  async function load() {
     const supabase = createClient();
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: prof } = await supabase.from("user_profiles").select("location_id").eq("id", user.id).single();
-      let locStations: string[] = [];
-      if (prof?.location_id) {
-        const { data: loc } = await supabase.from("locations").select("stations").eq("id", prof.location_id).single();
-        if (loc?.stations) locStations = loc.stations.split(",").map((s: string) => s.trim()).filter(Boolean);
-      }
-      setStations(locStations);
-      const { data } = await supabase
-        .from("orders")
-        .select("id,order_number,status,total,customer_name,created_at,table_id,station,customer_id,payment_status")
-        .in("status", ["placed", "accepted", "in_prep", "ready"])
-        .order("created_at", { ascending: true });
-      const list = (data ?? []) as Order[];
-      setOrders(list);
-      const ids = list.map((o) => o.id);
-      if (ids.length) {
-        const { data: itemRows } = await supabase
-          .from("order_items")
-          .select("id,order_id,menu_item_id,quantity,unit_price,modifiers,menu_items(name,prep_time_estimate)")
-          .in("order_id", ids);
-        const map: Record<string, ItemRow[]> = {};
-        for (const r of itemRows ?? []) {
-          if (!map[r.order_id]) map[r.order_id] = [];
-          map[r.order_id].push(r as unknown as ItemRow);
-        }
-        setItemsByOrder(map);
-      }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data: prof } = await supabase.from("user_profiles").select("location_id").eq("id", user.id).single();
+    let locStations: string[] = [];
+    if (prof?.location_id) {
+      const { data: loc } = await supabase.from("locations").select("stations").eq("id", prof.location_id).single();
+      if (loc?.stations) locStations = loc.stations.split(",").map((s: string) => s.trim()).filter(Boolean);
     }
+    setStations(locStations);
+    const { data } = await supabase
+      .from("orders")
+      .select("id,order_number,status,total,customer_name,created_at,table_id,station,customer_id,payment_status")
+      .in("status", ["placed", "accepted", "in_prep", "ready"])
+      .order("created_at", { ascending: true });
+    const list = (data ?? []) as Order[];
+    setOrders(list);
+    const ids = list.map((o) => o.id);
+    if (ids.length) {
+      const { data: itemRows } = await supabase
+        .from("order_items")
+        .select("id,order_id,menu_item_id,quantity,unit_price,modifiers,menu_items(name,prep_time_estimate)")
+        .in("order_id", ids);
+      const map: Record<string, ItemRow[]> = {};
+      for (const r of itemRows ?? []) {
+        if (!map[r.order_id]) map[r.order_id] = [];
+        map[r.order_id].push(r as unknown as ItemRow);
+      }
+      setItemsByOrder(map);
+    }
+  }
+  useEffect(() => {
     load();
+    const supabase = createClient();
     const channel = supabase
       .channel("kitchen-orders")
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => load())
@@ -130,11 +134,13 @@ export default function KitchenPage() {
   }
 
   async function transition(id: string, status: string) {
+    setTransitioning(id);
     const supabase = createClient();
     const { data: o } = await supabase.from("orders").select("order_number,customer_id").eq("id", id).single();
     try {
       const { error } = await supabase.rpc("transition_order", { p_order_id: id, p_new_status: status, p_reason: null, p_user_id: null });
       if (error) { console.error(error); window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Transition failed: " + error.message } })); }
+      else { await load(); }
     } catch (e: any) {
       console.error(e); window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Transition failed: " + (e?.message ?? e) } }));
     }
@@ -142,6 +148,7 @@ export default function KitchenPage() {
       const { notifyOrderAccepted } = await import("@/lib/push-triggers");
       await notifyOrderAccepted({ order_number: o.order_number, customer_id: o.customer_id });
     }
+    setTransitioning(null);
   }
 
   const CANCEL_REASONS = ["Out of stock", "Customer request", "Kitchen issue", "Wrong order", "Payment issue", "Other"];
@@ -204,7 +211,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{col.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} />
                 ))}
                 {visibleOrders.filter((o) => col.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -214,7 +221,7 @@ export default function KitchenPage() {
               <h2 className="mb-3 text-lg font-normal">{activeCol.title}</h2>
               <div className="space-y-4">
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).map((o) => (
-                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} />
+                  <OrderCard key={o.id} o={o} items={itemsByOrder[o.id] ?? []} cardClass={cardClass(o)} waitingMin={Math.round(waitingMin(o))} predicted={predictedReady(o)} transition={transition} cancel={openCancel} transitioning={transitioning} />
                 ))}
                 {visibleOrders.filter((o) => activeCol.statuses.includes(o.status)).length === 0 ? <p className="text-sm text-muted-foreground">No orders.</p> : null}
               </div>
@@ -249,7 +256,7 @@ export default function KitchenPage() {
   );
 }
 
-function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, cancel }: {
+function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, cancel, transitioning }: {
   o: Order;
   items: ItemRow[];
   cardClass: string;
@@ -257,6 +264,7 @@ function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, can
   predicted: number | null;
   transition: (id: string, status: string) => void;
   cancel: (o: Order) => void;
+  transitioning: string | null;
 }) {
   return (
     <Card className={`p-4 border-2 ${cardClass}`}>
@@ -277,16 +285,16 @@ function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, can
       <p className="mt-2 text-xs text-muted-foreground">Waiting: {Math.round(waitingMin)} min</p>
       {predicted !== null ? <p className="text-xs text-muted-foreground">Predicted ready: ~{predicted} min</p> : null}
       {o.status === "placed" ? (
-        <Button size="sm" className="mt-2" onClick={() => transition(o.id, "accepted")}>Accept</Button>
+        <Button size="sm" className="mt-2" disabled={transitioning === o.id} onClick={() => transition(o.id, "accepted")}>{transitioning === o.id ? "..." : "Accept"}</Button>
       ) : null}
       {o.status === "accepted" ? (
-        <Button size="sm" className="mt-2" onClick={() => transition(o.id, "in_prep")}>Start Prep</Button>
+        <Button size="sm" className="mt-2" disabled={transitioning === o.id} onClick={() => transition(o.id, "in_prep")}>{transitioning === o.id ? "..." : "Start Prep"}</Button>
       ) : null}
       {o.status === "in_prep" ? (
-        <Button size="sm" className="mt-2" onClick={() => transition(o.id, "ready")}>Mark Ready</Button>
+        <Button size="sm" className="mt-2" disabled={transitioning === o.id} onClick={() => transition(o.id, "ready")}>{transitioning === o.id ? "..." : "Mark Ready"}</Button>
       ) : null}
       {o.status === "ready" ? (
-        <Button size="sm" className="mt-2" variant="secondary" onClick={() => transition(o.id, "picked_up")}>Picked Up</Button>
+        <Button size="sm" className="mt-2" variant="secondary" disabled={transitioning === o.id} onClick={() => transition(o.id, "picked_up")}>{transitioning === o.id ? "..." : "Picked Up"}</Button>
       ) : null}
       {o.status !== "picked_up" ? (
         <Button size="sm" variant="ghost" className="mt-1" onClick={() => cancel(o)}>Cancel</Button>
