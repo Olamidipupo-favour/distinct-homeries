@@ -1,6 +1,7 @@
 export const instant = false;
 
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui";
 import { type ThermalReceiptInput } from "@/lib/thermal-receipt";
@@ -12,6 +13,7 @@ type ItemRow = { quantity: number; menu_items: { name: string; price: number } |
 type PayRow = { method: string; cashier_id: string | null };
 
 export default async function ReceiptPage({ params, searchParams }: { params: Promise<{ orderId: string }>; searchParams: Promise<{ autoprint?: string }> }) {
+ await connection();
  const { orderId } = await params;
  const sp = await searchParams;
  const autoprint = sp?.autoprint === "1";

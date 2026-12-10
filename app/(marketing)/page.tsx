@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  ArrowRight02Icon,
+HeartCheckIcon,
+ArrowRight02Icon,
   Clock01Icon,
   CreditCardIcon,
   Location01Icon,
@@ -417,7 +418,7 @@ export default function MarketingPage() {
         </div>
         <div className="mx-auto flex max-w-5xl flex-col gap-2 pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© <Suspense fallback="2026"><CopyrightYear /></Suspense> Distinct Homeries</p>
-          <p>Made fresh. Picked up fast.</p>
+<p className="flex items-center gap-1">Built with <HeartCheckIcon size={14} className="text-brand" /> by <a href="https://0lamidipupo-favour.github.io" target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Dipo</a></p>
         </div>
       </footer>
     </main>
