@@ -57,20 +57,22 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
  return (
  <main className="min-h-screen bg-background px-6 py-12 text-foreground">
  <div className="mx-auto max-w-md">
-  <Card className="p-5 receipt-print-area">
-   <p className="text-sm text-muted-foreground">{loc?.name ?? "Restaurant"}</p>
-   {loc?.address ? <p className="mt-1 text-sm">{loc.address}</p> : null}
-   <h1 className="mt-3 text-[24px] font-normal">Order #{order.order_number}</h1>
+  <Card className="p-6 receipt-print-area">
+   <div className="border-b border-border pb-3">
+    <p className="text-sm font-medium text-foreground">{loc?.name ?? "Restaurant"}</p>
+    {loc?.address ? <p className="mt-0.5 text-sm text-muted-foreground">{loc.address}</p> : null}
+   </div>
+   <h1 className="mt-4 text-[24px] font-normal">Order #{order.order_number}</h1>
    <p className="mt-1 text-sm text-muted-foreground">{new Date(order.created_at).toLocaleString()}</p>
-   <p className="mt-2 text-sm">Table: {order.table_id ?? "—"}</p>
+   <p className="mt-1 text-sm">Table: {order.table_id ?? "—"}</p>
    <ul className="mt-4 space-y-1">
     {lines.map((l, i) => <li key={i} className="text-sm">{l}</li>)}
    </ul>
-   <div className="mt-4 space-y-1 text-sm">
-    <p>Subtotal: ₦{subtotal.toFixed(2)}</p>
-    <p>Tax: ₦{totals.tax.toFixed(2)}</p>
-    <p>Discount: ₦{totals.discount.toFixed(2)}</p>
-    <p>Total: ₦{totals.total.toFixed(2)}</p>
+   <div className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
+    <p className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>₦{subtotal.toFixed(2)}</span></p>
+    <p className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>₦{totals.tax.toFixed(2)}</span></p>
+    <p className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>₦{totals.discount.toFixed(2)}</span></p>
+    <p className="flex justify-between font-medium"><span>Total</span><span>₦{totals.total.toFixed(2)}</span></p>
    </div>
    <p className="mt-2 text-sm">Payment method: {pay?.method ?? "unpaid"}</p>
    <p className="mt-1 text-sm">Cashier: {cashierName ?? "—"}</p>
