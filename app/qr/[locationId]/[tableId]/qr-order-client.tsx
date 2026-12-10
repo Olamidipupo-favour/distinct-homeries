@@ -40,6 +40,7 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
   const [cart, setCart] = useState<CartLine[]>([]);
   
 const hydratedRef = useRef(false);
+const initialSaveSkipped = useRef(false);
 useEffect(() => {
  try {
  const raw = localStorage.getItem("dh-qr-cart");
@@ -52,6 +53,7 @@ useEffect(() => {
 }, []);
 useEffect(() => {
  if (!hydratedRef.current) return;
+ if (!initialSaveSkipped.current) { initialSaveSkipped.current = true; return; }
  try {
  localStorage.setItem("dh-qr-cart", JSON.stringify(cart));
  } catch {}
