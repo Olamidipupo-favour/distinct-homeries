@@ -29,6 +29,8 @@ const [myOrders, setMyOrders] = useState<unknown[]>([]);
 const [page, setPage] = useState(1);
 const [statusFilter, setStatusFilter] = useState("all");
 const [isManager, setIsManager] = useState(false);
+const [cancelOpen, setCancelOpen] = useState(false);
+const [cancelling, setCancelling] = useState(false);
 
   async function track(num: string) {
     if (!num.trim()) return;
@@ -152,13 +154,27 @@ const [isManager, setIsManager] = useState(false);
               {order.customer_name ? <p className="text-muted-foreground">Customer: {order.customer_name}</p> : null}
             </div>
             {order.status === "placed" || order.status === "accepted" ? (
-              <button type="button" onClick={async () => {
-                if (!confirm("Cancel this order?")) return;
-                const res = await fetch("/api/orders/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_number: order.order_number }) });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: data?.error ?? "Cancel failed" } })); return; }
-                setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
-              }} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
+              <button type="button" onClick={() => setCancelOpen(true)} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
+            ) : null}
+            {cancelOpen && order ? (
+              <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" onClick={() => !cancelling && setCancelOpen(false)}>
+                <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow" onClick={(e) => e.stopPropagation()}>
+                  <h2 className="text-lg font-medium">Cancel order #{order.order_number}?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">This can’t be undone.</p>
+                  <div className="mt-4 flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setCancelOpen(false)} disabled={cancelling}>Keep order</Button>
+                    <Button variant="secondary" disabled={cancelling} onClick={async () => {
+                      setCancelling(true);
+                      const res = await fetch("/api/orders/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_number: order.order_number }) });
+                      const data = await res.json().catch(() => ({}));
+                      setCancelling(false);
+                      if (!res.ok) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: data?.error ?? "Cancel failed" } })); return; }
+                      setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
+                      setCancelOpen(false);
+                    }}>{cancelling ? "Cancelling..." : "Cancel order"}</Button>
+                  </div>
+                </div>
+              </div>
             ) : null}
             {isManager && (order.payment_status === "paid" || order.payment_status === "partial") ? (
               <button type="button" onClick={async () => {
