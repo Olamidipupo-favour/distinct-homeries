@@ -46,7 +46,7 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
 });
 useEffect(() => {
  try {
- localStorage.setItem("dh-qr-cart", JSON.stringify(cart.map((l) => ({ item_id: l.item.id, qty: l.qty, modifiers: l.modifiers }))));
+ localStorage.setItem("dh-qr-cart", JSON.stringify(cart));
  } catch {}
 }, [cart]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -104,8 +104,8 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
 
   const visibleItems = activeCat === "All" ? items : items.filter((i) => i.category === activeCat);
 
-  const totalQty = cart.reduce((s, l) => s + l.qty, 0);
-  const subtotal = cart.reduce((s, l) => s + l.qty * Number(l.item.price), 0);
+  const totalQty = cart.reduce((s, l) => s + (l?.qty ?? 0), 0);
+  const subtotal = cart.reduce((s, l) => s + (l?.item ? l.qty * Number(l.item.price) : 0), 0);
 
   function addToCart(item: MenuItem) {
     if (totalQty >= 20) { toast("Cart limit reached (20 items)."); return; }
