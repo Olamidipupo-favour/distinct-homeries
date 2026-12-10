@@ -11,6 +11,7 @@ type Order = {
   order_number: string;
   status: string;
   total: number;
+  discount?: number;
   customer_name: string | null;
   phone: string | null;
   created_at: string;
@@ -28,6 +29,7 @@ export default function OrdersPage() {
 const [myOrders, setMyOrders] = useState<any[]>([]);
 const [page, setPage] = useState(1);
 const [statusFilter, setStatusFilter] = useState("all");
+const [isManager, setIsManager] = useState(false);
 
   async function track(num: string) {
     setLoading(true);
@@ -81,6 +83,8 @@ const [statusFilter, setStatusFilter] = useState("all");
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      const { data: prof } = await supabase.from("user_profiles").select("role").eq("id", user.id).maybeSingle();
+      setIsManager(["owner","manager"].includes(prof?.role ?? ""));
       const { data } = await supabase.from("orders").select("id,order_number,status,total,customer_name,phone,created_at,payment_status").eq("customer_id", user.id).order("created_at", { ascending: false });
       setMyOrders((data ?? []) as any[]);
     })();
@@ -160,6 +164,29 @@ const [statusFilter, setStatusFilter] = useState("all");
                 if (error) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: error.message } })); return; }
                 setOrder((prev) => prev ? { ...prev, status: "cancelled" } : prev);
               }} className="mt-4 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600">Cancel order</button>
+            ) : null}
+            {isManager && (order.payment_status === "paid" || order.payment_status === "partial") ? (
+              <button type="button" onClick={async () => {
+                const amtStr = window.prompt("Refund amount:");
+                const amt = Number(amtStr);
+                if (!Number.isFinite(amt) || amt <= 0) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Invalid amount." } })); return; }
+                const reason = window.prompt("Refund reason (≤100 chars):");
+                if (!reason || reason.length > 100) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Reason required." } })); return; }
+                const supabase = createClient();
+                const { data: pays } = await supabase.from("payments").select("method").eq("order_id", order.id).limit(1);
+                const method = pays?.[0]?.method ?? "cash";
+                const { error } = await supabase.from("payments").insert({ order_id: order.id, method, amount: -amt, status: "refunded", reference: reason });
+                if (error) { window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: error.message } })); return; }
+                const { data: pays2 } = await supabase.from("payments").select("amount").eq("order_id", order.id);
+                const paid2 = (pays2 ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+                const total = Number(order.total) - Number(order.discount ?? 0);
+                let status = "unpaid";
+                if (paid2 >= total - 0.001) status = "paid";
+                else if (paid2 > 0) status = "partial";
+                await supabase.from("orders").update({ payment_status: status }).eq("id", order.id);
+                setOrder((prev) => prev ? { ...prev, payment_status: status } : prev);
+                window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Refund recorded." } }));
+              }} className="mt-2 block w-full rounded-lg border border-amber-300 px-4 py-2 text-sm text-amber-700">Refund payment</button>
             ) : null}
             <div className="mt-6">
               <p className="text-sm font-medium text-foreground">Items</p>
