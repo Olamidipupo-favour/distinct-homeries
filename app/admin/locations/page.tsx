@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getRole } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { LocationsClient } from "./locations-client";
+import { LocationsClient, type Location } from "./locations-client";
 
 export const instant = false;
 
@@ -10,7 +10,7 @@ export default async function AdminLocationsPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/admin/locations");
   const role = await getRole(user);
-  if (role !== "owner") redirect("/dashboard");
+  if (role !== "owner" && role !== "manager") redirect("/dashboard");
 
   const { data: locations } = await supabase
     .from("locations")
@@ -22,7 +22,7 @@ export default async function AdminLocationsPage() {
       <div className="mx-auto max-w-5xl">
         <h1 className="mt-1 text-[32px] font-normal">Locations</h1>
         <p className="mt-2 text-sm text-muted-foreground">Manage restaurant locations. Deactivating a location keeps its data.</p>
-        <LocationsClient initial={(locations ?? []) as any} />
+        <LocationsClient initial={(locations ?? []) as Location[]} />
       </div>
     </main>
   );

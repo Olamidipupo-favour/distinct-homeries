@@ -8,5 +8,5 @@ export const NAV_ITEMS: { href: string; label: string; roles: string[]; icon: Na
  { href: "/admin/reports", label: "Reports", roles: ["owner", "manager"], icon: "scale" },
  { href: "/admin/promos", label: "Promos", roles: ["owner", "manager"], icon: "tag" },
  { href: "/admin/ml", label: "ML", roles: ["owner"], icon: "bars" },
- { href: "/admin/locations", label: "Locations", roles: ["owner"], icon: "pin" },
+ { href: "/admin/locations", label: "Locations", roles: ["owner", "manager"], icon: "pin" },
 ];

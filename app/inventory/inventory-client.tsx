@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast";
 import { notifyLowStock } from "@/lib/push-triggers";
 
 type Ingredient = { id: string; name: string; unit: string; stock: number; low_stock_threshold: number; location_id: string | null };
-type Movement = { id: string; type: string; data: any; created_at: string; entered_by: string | null };
+type Movement = { id: string; type: string; data: unknown; created_at: string; entered_by: string | null };
 
 const reasons = [
   { value: "count", label: "Count" },
@@ -55,7 +55,7 @@ export function InventoryClient({ ingredients: initial, movements: initialMoveme
     if (!selected) { setMsg("Select an ingredient."); return; }
     const amount = Number(qty);
     if (!Number.isFinite(amount) || amount <= 0) { setMsg("Enter a quantity greater than 0."); return; }
-    if (action === "remove" && amount > 10) { setMsg("Removal over 10 units requires manager approval. Record not applied."); return; }
+    // owner/manager perform removals directly; large removals are logged in manual_entries for audit
     setSaving(true); setMsg(null);
     const before = Number(selected.stock);
     const after = action === "add" ? before + amount : action === "remove" ? before - amount : amount;
@@ -164,7 +164,7 @@ export function InventoryClient({ ingredients: initial, movements: initialMoveme
             <Select label="Ingredient" value={ingredientId} onChange={(e) => setIngredientId(e.target.value)}>
               {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </Select>
-            <Select label="Action" value={action} onChange={(e) => setAction(e.target.value as any)}>
+            <Select label="Action" value={action} onChange={(e) => setAction(e.target.value as "add" | "remove" | "set")}>
               <option value="add">Add</option>
               <option value="remove">Remove</option>
               <option value="set">Set</option>
@@ -186,8 +186,8 @@ export function InventoryClient({ ingredients: initial, movements: initialMoveme
           {movements.map((m) => (
             <div key={m.id} className="flex flex-col gap-1 border-b border-border pb-3 text-sm last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-foreground">{m.data?.ingredient_name ?? m.data?.ingredient_id ?? "Ingredient"} — {m.data?.action ?? m.data?.reason ?? "adjustment"}</p>
-                <p className="text-muted-foreground">{m.data?.before} → {m.data?.after} {m.data?.unit ?? ""} ({m.data?.reason ?? "n/a"})</p>
+                <p className="text-foreground">{String((m.data as Record<string, unknown>)?.ingredient_name ?? (m.data as Record<string, unknown>)?.ingredient_id ?? "Ingredient")} — {String((m.data as Record<string, unknown>)?.action ?? (m.data as Record<string, unknown>)?.reason ?? "adjustment")}</p>
+                <p className="text-muted-foreground">{String((m.data as Record<string, unknown>)?.before)} → {String((m.data as Record<string, unknown>)?.after)} {String((m.data as Record<string, unknown>)?.unit ?? "")} ({String((m.data as Record<string, unknown>)?.reason ?? "n/a")})</p>
               </div>
               <p className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</p>
             </div>
