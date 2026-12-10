@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   const { data } = await q;
   rows = data ?? [];
  } else if (type === "payments") {
-  let q = supabase.from("payments").select("id,order_id,method,amount,status,reference,created_at").gte("created_at", start);
+  const q = supabase.from("payments").select("id,order_id,method,amount,status,reference,created_at").gte("created_at", start);
   const { data } = await q;
   rows = data ?? [];
  } else if (type === "inventory") {
