@@ -20,7 +20,7 @@ export function AppToast() {
 
  if (toasts.length === 0) return null;
  return (
- <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 space-y-2">
+ <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 space-y-2" role="status" aria-live="polite">
  {toasts.map((t) => (
  <div key={t.id} className="rounded-xl bg-brand px-4 py-2 text-sm text-white shadow">{t.message}</div>
  ))}

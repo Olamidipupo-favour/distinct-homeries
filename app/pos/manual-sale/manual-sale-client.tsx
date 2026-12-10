@@ -13,6 +13,7 @@ export function ManualSaleClient() {
   const [timestamp, setTimestamp] = useState(new Date().toISOString().slice(0, 16));
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -29,6 +30,7 @@ export function ManualSaleClient() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
+    setReceiptOrderId(null);
     const valid = lines.filter((l) => l.itemId);
     if (!valid.length) { setMsg("Select at least one item."); return; }
     for (const l of valid) {
@@ -66,9 +68,7 @@ export function ManualSaleClient() {
       }
       await supabase.from("payments").insert({ order_id: insertedOrder.id, method: "cash", amount: total, cashier_id: user.id, status: "completed" });
       await supabase.from("manual_entries").insert({ location_id: loc?.id ?? null, type: "cash_sale", data: { items: resolved.map((r) => ({ item_id: r.item.id, name: r.item.name, qty: r.qty, unit_price: r.item.price })), total, timestamp, cashier: user.user_metadata?.full_name ?? user.email ?? null }, entered_by: user.id, approved_by: user.id });
-      if (loc?.receipt_mode && (loc.receipt_mode.includes("print") || loc.receipt_mode.includes("both"))) {
-        setTimeout(() => window.print(), 500);
-      }
+      setReceiptOrderId(insertedOrder.id);
       setMsg("Cash sale recorded.");
       setLines([{ itemId: "", qty: "1" }]);
       setSaving(false);
@@ -101,6 +101,11 @@ export function ManualSaleClient() {
             <Button type="submit" disabled={saving}>Submit</Button>
           </form>
           {msg ? <p className="mt-3 text-sm text-muted-foreground">{msg}</p> : null}
+          {receiptOrderId ? (
+            <a href={`/receipt/${receiptOrderId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
+              <Button variant="secondary">Print receipt</Button>
+            </a>
+          ) : null}
         </Card>
       </div>
     </div>

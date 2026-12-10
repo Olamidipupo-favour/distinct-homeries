@@ -23,6 +23,8 @@ export default function KitchenPage() {
   const [activeTab, setActiveTab] = useState("incoming");
   const [stations, setStations] = useState<string[]>([]);
   const [stationFilter, setStationFilter] = useState("All");
+  const [kitchenSearch, setKitchenSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const seenIds = useRef<Set<string>>(new Set());
@@ -132,9 +134,9 @@ export default function KitchenPage() {
     const { data: o } = await supabase.from("orders").select("order_number,customer_id").eq("id", id).single();
     try {
       const { error } = await supabase.rpc("transition_order", { p_order_id: id, p_new_status: status, p_reason: null, p_user_id: null });
-      if (error) { console.error(error); alert("Transition failed: " + error.message); }
+      if (error) { console.error(error); window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Transition failed: " + error.message } })); }
     } catch (e: any) {
-      console.error(e); alert("Transition failed: " + (e?.message ?? e));
+      console.error(e); window.dispatchEvent(new CustomEvent("app-toast", { detail: { message: "Transition failed: " + (e?.message ?? e) } }));
     }
     if (status === "accepted" && o?.customer_id) {
       const { notifyOrderAccepted } = await import("@/lib/push-triggers");
@@ -155,7 +157,9 @@ export default function KitchenPage() {
   }
 
   const activeCol = COLUMNS.find((c) => c.key === activeTab) ?? COLUMNS[0];
-  const visibleOrders = stationFilter === "All" ? orders : orders.filter((o) => o.station === stationFilter);
+  const visibleOrders = (stationFilter === "All" ? orders : orders.filter((o) => o.station === stationFilter))
+    .filter((o) => statusFilter === "all" || o.status === statusFilter)
+    .filter((o) => !kitchenSearch.trim() || o.order_number.toLowerCase().includes(kitchenSearch.trim().toLowerCase()) || o.id.includes(kitchenSearch.trim()));
 
   return (
     <DashboardShell>
@@ -175,6 +179,16 @@ export default function KitchenPage() {
             ) : null}
             <Button size="sm" variant="secondary" onClick={() => { const v = !mute; setMute(v); localStorage.setItem("dh-kitchen-muted", v ? "1" : "0"); }}>{mute ? "Unmute" : "Mute"}</Button>
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input className="rounded-lg border border-border px-3 py-1 text-sm" placeholder="Filter by order number/id" value={kitchenSearch} onChange={(e) => setKitchenSearch(e.target.value)} />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-border px-3 py-1 text-sm">
+            <option value="all">All statuses</option>
+            <option value="placed">Placed</option>
+            <option value="accepted">Accepted</option>
+            <option value="in_prep">In prep</option>
+            <option value="ready">Ready</option>
+          </select>
         </div>
         {stations.length > 0 ? (
           <div className="mt-4 flex items-center gap-2">
