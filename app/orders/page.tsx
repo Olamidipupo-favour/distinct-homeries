@@ -23,6 +23,7 @@ export default function OrdersPage() {
   const [items, setItems] = useState<OrderItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+const [myOrders, setMyOrders] = useState<any[]>([]);
 
   async function track(num: string) {
     setLoading(true);
@@ -62,6 +63,16 @@ export default function OrdersPage() {
     if (o) setOrderParam(o);
   }, []);
 
+  useEffect(() => {
+    (async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("orders").select("id,order_number,status,total,customer_name,phone,created_at").eq("customer_id", user.id).order("created_at", { ascending: false });
+      setMyOrders((data ?? []) as any[]);
+    })();
+  }, []);
+
   return (
     <main className="min-h-screen bg-background px-6 py-12 text-foreground">
       <div className="mx-auto max-w-2xl">
@@ -76,6 +87,19 @@ export default function OrdersPage() {
           />
           <Button size="sm" onClick={() => track((document.querySelector<HTMLInputElement>('input[placeholder^="Order number"]') as HTMLInputElement)?.value ?? "")}>Track</Button>
         </div>
+        {myOrders.length > 0 ? (
+          <div className="mt-8">
+            <p className="text-sm font-medium text-foreground">Your orders</p>
+            <div className="mt-3 space-y-2">
+              {myOrders.map((o: any) => (
+                <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => track(o.order_number)}>
+                  <p className="text-foreground">{o.order_number}</p>
+                  <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {loading ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p> : null}
         {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
         {order ? (
