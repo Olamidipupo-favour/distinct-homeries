@@ -37,13 +37,16 @@ type OrderInfo = {
 
 export default function QrOrderPage({ locationId, tableId }: { locationId: string; tableId: string }) {
   const [items, setItems] = useState<MenuItem[]>([]);
-  const [cart, setCart] = useState<CartLine[]>(() => {
+  const [cart, setCart] = useState<CartLine[]>([]);
+  useEffect(() => {
  try {
  const raw = localStorage.getItem("dh-qr-cart");
- if (raw) return JSON.parse(raw);
+ if (raw) {
+ const parsed = JSON.parse(raw);
+ if (Array.isArray(parsed) && parsed.every((l: any) => l && l.item && l.item.id)) setCart(parsed as CartLine[]);
+ }
  } catch {}
- return [];
-});
+ }, []);
 useEffect(() => {
  try {
  localStorage.setItem("dh-qr-cart", JSON.stringify(cart));
@@ -313,7 +316,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
               <p className="mt-2 text-sm text-foreground">₦{Number(it.price).toFixed(2)}</p>
               {it.prep_time_estimate ? <p className="text-xs text-muted-foreground">~{it.prep_time_estimate} min</p> : null}
               {(() => {
- const line = cart.find((l) => l.item.id === it.id);
+ const line = cart.find((l) => l?.item?.id === it.id);
  if (!line) return <Button className="mt-3" size="sm" onClick={() => addToCart(it)} disabled={totalQty >= 20}>Add to cart</Button>;
  return (
  <div className="mt-3 flex items-center gap-2">
