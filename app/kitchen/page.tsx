@@ -156,7 +156,6 @@ export default function KitchenPage() {
         <div className="mx-auto max-w-6xl">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-muted-foreground">Distinct Homeries</p>
             <h1 className="mt-3 text-[32px] font-normal">Kitchen</h1>
           </div>
           <div className="flex items-center gap-2">

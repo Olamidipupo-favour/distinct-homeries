@@ -76,7 +76,6 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
   return (
     <main className="min-h-screen bg-background px-6 py-12 text-foreground">
       <div className="mx-auto max-w-2xl">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="mt-3 text-[32px] font-normal">Track order</h1>
         <div className="mt-6 flex gap-2">
           <input
@@ -94,7 +93,7 @@ const [myOrders, setMyOrders] = useState<any[]>([]);
               {myOrders.map((o: any) => (
                 <button key={o.id} type="button" className="w-full rounded-lg border border-border p-3 text-left text-sm" onClick={() => track(o.order_number)}>
                   <p className="text-foreground">{o.order_number}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
+                  <p className="text-xs text-muted-foreground">₦{Number(o.total).toFixed(2)} — {new Date(o.created_at).toLocaleString()} — status: {o.status}</p>
                 </button>
               ))}
             </div>

@@ -113,7 +113,6 @@ export default function DesignPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-16 px-6 py-12">
       <header className="space-y-3">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="text-[32px] font-normal text-foreground">Design system</h1>
         <p className="max-w-2xl text-[16px] text-muted-foreground">
           Tokens and base components. No raw hex in components; use the CSS variables.

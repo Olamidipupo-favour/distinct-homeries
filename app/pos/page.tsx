@@ -162,7 +162,6 @@ useEffect(() => {
     <DashboardShell>
       <main className="min-h-screen bg-background px-6 py-10 text-foreground">
         <div className="mx-auto max-w-6xl">
-        <p className="text-sm text-muted-foreground">Distinct Homeries</p>
         <h1 className="mt-3 text-[32px] font-normal">POS</h1>
         {msg ? <p className="mt-2 text-sm text-muted-foreground">{msg}</p> : null}
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
