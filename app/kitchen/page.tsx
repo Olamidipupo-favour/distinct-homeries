@@ -6,7 +6,7 @@ import { Card, Button } from "@/components/ui";
 import { DashboardShell } from "@/app/dashboard/dashboard-shell";
 import { notifyNewOrder, notifyOrderAccepted } from "@/lib/push-triggers";
 
-type Order = { id: string; order_number: string; status: string; total: number; customer_name: string | null; created_at: string; table_id: string | null; station: string | null; customer_id: string | null };
+type Order = { id: string; order_number: string; status: string; total: number; customer_name: string | null; created_at: string; table_id: string | null; station: string | null; customer_id: string | null; payment_status: string | null };
 type ItemRow = { id: string; order_id: string; menu_item_id: string; quantity: number; modifiers: any; menu_items: { name: string; prep_time_estimate: number | null } | null };
 
 const COLUMNS: { key: string; statuses: string[]; title: string }[] = [
@@ -39,7 +39,7 @@ export default function KitchenPage() {
       setStations(locStations);
       const { data } = await supabase
         .from("orders")
-        .select("id,order_number,status,total,customer_name,created_at,table_id,station,customer_id")
+        .select("id,order_number,status,total,customer_name,created_at,table_id,station,customer_id,payment_status")
         .in("status", ["placed", "accepted", "in_prep", "ready"])
         .order("created_at", { ascending: true });
       const list = (data ?? []) as Order[];
@@ -222,6 +222,8 @@ function OrderCard({ o, items, cardClass, waitingMin, predicted, transition, can
         <p className="text-sm text-foreground">{o.order_number}</p>
         <p className="text-xs text-muted-foreground">Table: {o.table_id ?? "—"}</p>
       </div>
+      {o.customer_name ? <p className="text-xs text-muted-foreground">{o.customer_name}</p> : null}
+      <p className={`text-xs font-medium ${o.payment_status === "paid" ? "text-green-600" : "text-amber-600"}`}>{o.payment_status ?? "unpaid"}</p>
       <ul className="mt-2 space-y-1">
         {items.map((r) => (
           <li key={r.id} className="text-sm text-foreground">
