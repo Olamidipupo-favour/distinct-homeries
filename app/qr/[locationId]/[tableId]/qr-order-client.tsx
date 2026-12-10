@@ -38,7 +38,13 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [activeCat, setActiveCat] = useState<string>("All");
-  const [customerName, setCustomerName] = useState("");
+  const [customerName, setCustomerName] = useState(() => {
+ try {
+ const raw = localStorage.getItem("dh-last-name");
+ if (raw) return raw;
+ } catch {}
+ return "";
+});
   const [phone, setPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +53,11 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
   useEffect(() => {
     const supabase = createClient();
     (async () => {
-      const [{ data: base }, { data: loc }, ovRes] = await Promise.all([
+      const [{ data: base }, { data: loc }, ovRes, { data: { user } }] = await Promise.all([
         supabase.from("menu_items").select("id,name,description,price,category,image_url,prep_time_estimate,location_id").is("location_id", null).eq("available", true).order("created_at", { ascending: true }),
         supabase.from("menu_items").select("id,name,description,price,category,image_url,prep_time_estimate,location_id").eq("location_id", locationId).eq("available", true).order("created_at", { ascending: true }),
         supabase.from("menu_item_overrides").select("menu_item_id,price,available,prep_time_estimate").eq("location_id", locationId),
+      supabase.auth.getUser(),
       ]);
       const ovRows = ovRes.error ? [] : (ovRes.data ?? []);
       const overrides = new Map<string, any>();
@@ -71,6 +78,7 @@ export default function QrOrderPage({ locationId, tableId }: { locationId: strin
         });
       }
       setItems(merged);
+if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.full_name));
     })().catch(() => {});
   }, [locationId]);
 
