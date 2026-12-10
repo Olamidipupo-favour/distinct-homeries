@@ -251,7 +251,16 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
       const waitMin = cart.reduce((s, l) => s + (l.item.prep_time_estimate ?? 5) * l.qty, 0) || 5;
       // Prefer model prediction when the trained model is usable (MAE <= 10 min).
       setOrder({ id: orderData.id, order_number: orderNumber, estimatedWaitMin: predicted ?? waitMin, total: subtotal });
- if (payNow) window.location.href = `/checkout?order=${orderNumber}`;
+ if (payNow) {
+   (async () => {
+     const supabase = createClient();
+     const { data: { user } } = await supabase.auth.getUser();
+     const res = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: orderNumber, amount: subtotal, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + orderNumber, customer: { email: user?.email ?? "guest@distinct-homeries.com", name: user?.user_metadata?.full_name ?? "Guest" }, meta: { order_id: orderData.id } }) });
+     const data = await res.json();
+     if (data?.link) window.location.href = data.link;
+     else toast(data?.error ?? "Payment unavailable");
+   })();
+ }
       setCart([]);
       setCustomerName("");
       setPhone("");
@@ -274,16 +283,7 @@ if (user?.user_metadata?.full_name) setCustomerName(String(user.user_metadata.fu
             <p className="mt-1 text-xl font-semibold text-foreground">{order.order_number}</p>
             <p className="mt-4 text-sm">Estimated wait: <span className="font-medium">{order.estimatedWaitMin} min</span></p>
             <a href={`/orders?order=${order.order_number}`} className="mt-6 block w-full rounded-lg bg-brand px-4 py-2 text-sm text-white">Track order</a>
- {order.id ? (
- <button type="button" onClick={async () => {
- const supabase = createClient();
- const { data: { user } } = await supabase.auth.getUser();
- const res = await fetch("/api/flutterwave", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tx_ref: order.order_number, amount: order.total ?? 0, currency: "NGN", redirect_url: window.location.origin + "/orders?order=" + order.order_number, customer: { email: user?.email ?? "guest@distinct-homeries.com", name: user?.user_metadata?.full_name ?? "Guest" }, meta: { order_id: order.id } }) });
- const data = await res.json();
- if (data?.link) window.location.href = data.link;
- else toast(data?.error ?? "Payment unavailable");
- }} className="mt-3 block w-full rounded-lg border border-border px-4 py-2 text-sm text-foreground">Pay now</button>
- ) : null}
+
             {loggedIn ? null : (
  <a href="/signup" className="mt-3 block text-sm text-muted-foreground underline underline-offset-4">Create account to track orders</a>
  )}
