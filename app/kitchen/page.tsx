@@ -17,6 +17,12 @@ const COLUMNS: { key: string; statuses: string[]; title: string }[] = [
 
 export default function KitchenPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
   const [itemsByOrder, setItemsByOrder] = useState<Record<string, ItemRow[]>>({});
   const [mute, setMute] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -116,7 +122,8 @@ export default function KitchenPage() {
 
   function waitingMin(o: Order) {
     if (!o.created_at) return 0;
-    return (Date.now() - new Date(o.created_at).getTime()) / 60000;
+    if (!now) return 0;
+    return (now - new Date(o.created_at).getTime()) / 60000;
   }
 
   function cardClass(o: Order) {

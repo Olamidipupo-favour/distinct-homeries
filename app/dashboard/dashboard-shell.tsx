@@ -49,7 +49,7 @@ export function DashboardShell({ role, children }: { role?: string; children: Re
  const pathname = usePathname();
  const [resolvedRole, setResolvedRole] = useState(role ?? "");
  const items = ITEMS[resolvedRole] ?? [];
- const [collapsed, setCollapsed] = useState(false);
+ const [collapsed, setCollapsed] = useState(() => (typeof window !== "undefined" && window.localStorage.getItem("dashboard_sidebar_collapsed") === "1"));
  const [user, setUser] = useState<{ email?: string; user_metadata?: Record<string, unknown> } | null>(null);
  const [open, setOpen] = useState(false);
  const ref = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export function DashboardShell({ role, children }: { role?: string; children: Re
    const supabase = createClient();
    const { data } = await supabase.auth.getUser();
    if (data?.user) {
-    setUser(data.user as any);
+    setUser(data.user as { email?: string; user_metadata?: Record<string, unknown> });
     if (!role) {
      const { data: prof } = await supabase.from("user_profiles").select("role").eq("id", data.user.id).maybeSingle();
      if (prof?.role) setResolvedRole(prof.role);
@@ -72,11 +72,6 @@ export function DashboardShell({ role, children }: { role?: string; children: Re
    }
   })();
  }, [role]);
-
- useEffect(() => {
-  const v = window.localStorage.getItem("dashboard_sidebar_collapsed");
-  if (v === "1") setCollapsed(true);
- }, []);
 
  function toggle() {
   setCollapsed((c) => {
