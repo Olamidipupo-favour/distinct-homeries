@@ -16,13 +16,8 @@ function isActive(pathname: string, href: string) {
 
 export function AdminShell({ role, children }: { role: string; children: React.ReactNode }) {
  const pathname = usePathname();
- const [collapsed, setCollapsed] = useState(false);
  const items = NAV_ITEMS.filter((i) => i.roles.includes(role));
-
- useEffect(() => {
-  const v = window.localStorage.getItem("admin_sidebar_collapsed");
-  if (v === "1") setCollapsed(true);
- }, []);
+ const [collapsed, setCollapsed] = useState(() => (typeof window !== "undefined" && window.localStorage.getItem("admin_sidebar_collapsed") === "1"));
 
  function toggle() {
   setCollapsed((c) => {
