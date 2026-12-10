@@ -155,7 +155,7 @@ export default async function MarketingPage() {
           </Reveal>
 
           <Reveal delay={150} className="mt-12 w-full max-w-5xl sm:mt-14">
-            <div className="relative mx-auto h-64 w-full overflow-hidden rounded-t-[16px] border border-b-0 border-border bg-card sm:h-[28rem]">
+            <div className="relative mx-auto min-h-64 w-full overflow-hidden rounded-t-[16px] border border-b-0 border-border bg-card sm:h-[28rem]">
               <img
                 src="https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=1600&q=80&auto=format&fit=crop"
                 alt="Nigerian jollof rice served in a bowl"
@@ -174,7 +174,7 @@ export default async function MarketingPage() {
                     className="h-full w-full object-cover opacity-85"
                   />
                 </div>
-                <div className="h-44 w-full max-w-[18rem] rounded-t-xl border border-b-0 border-border bg-background/95 sm:h-56 sm:max-w-none sm:w-80">
+                <div className="h-44 w-full max-w-[15rem] rounded-t-xl border border-b-0 border-border bg-background/95 sm:h-56 sm:max-w-none sm:w-80">
                   <div className="p-4 text-left sm:p-5">
                     <div className="flex items-center justify-between">
                       <p className="text-xs text-muted-foreground">Your order</p>
